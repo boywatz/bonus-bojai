@@ -7,6 +7,14 @@ const core = 'packages/core/src/domain/amount.ts'
 const ui = 'apps/web/src/features/demo/row.tsx'
 const adapter = 'apps/web/src/adapters/indexeddb/db.ts'
 for (const [path, code, blocked] of [
+  [core, 'performance.now()', true],
+  [core, 'globalThis.Date.now()', true],
+  [core, 'globalThis.document', true],
+  [core, 'globalThis.crypto.randomUUID()', true],
+  [core, 'Math.random()', true],
+  [ui, "location.href = '/x'", true],
+  [ui, "new Image().src = '/x'", true],
+  [ui, 'const w = window; w[k]()', true],
   [core, "import 'react'", true],
   [core, "export * from '../application/actions'", true],
   [core, 'export const total = 1 + 1', false],
@@ -22,7 +30,9 @@ for (const [path, code, blocked] of [
   test(path + ' ' + code, async () => {
     const [result] = await lint.lintText(code, { filePath: path })
     assert.equal(
-      result.messages.some((m) => m.ruleId === 'project/boundaries'),
+      result.messages.some((m) =>
+        ['project/boundaries', 'no-restricted-globals'].includes(m.ruleId),
+      ),
       blocked,
     )
     if (!blocked) assert.deepEqual(result.messages, [])

@@ -140,3 +140,23 @@ test('without the worker the page makes no calls on interaction', async ({ brows
     await context.close()
   }
 })
+
+test('after cache eviction the controlled page still loads online', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์')
+  await page.evaluate(async () => {
+    for (const key of await caches.keys()) await caches.delete(key)
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+})
+
+test('an active worker without a controller clears the loading status', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์')
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => null })
+  })
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('ยังไม่พร้อมใช้ออฟไลน์')
+})

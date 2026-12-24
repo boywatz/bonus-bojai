@@ -19,7 +19,11 @@ export function useShell() {
       const registration = await sw.register('/sw.js', { scope: '/' })
       if (signal.aborted) return
       function sync() {
-        if (!sw.controller || !registration.active) return
+        if (!registration.active) return
+        if (!sw.controller) {
+          unavailable()
+          return
+        }
         setState(registration.waiting ? 'update' : 'ready')
       }
       const watch = () => {

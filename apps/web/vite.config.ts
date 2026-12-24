@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -24,6 +25,23 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['index.html', 'assets/*.{js,css}', 'icons/*.png'],
         rollupFormat: 'iife',
+        manifestTransforms: [
+          async (entries) => {
+            const headers = readFileSync(new URL('../../vercel.json', import.meta.url))
+            const manifest = entries.map((entry) =>
+              entry.url === 'index.html'
+                ? {
+                    ...entry,
+                    revision: createHash('sha256')
+                      .update(entry.revision ?? '')
+                      .update(headers)
+                      .digest('hex'),
+                  }
+                : entry,
+            )
+            return { manifest, warnings: [] }
+          },
+        ],
       },
       manifest: {
         id: '/',

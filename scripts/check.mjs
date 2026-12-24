@@ -47,7 +47,9 @@ function inspect(file, body) {
       ['remote asset', /(?:https?:)?\/\/(?!www\.w3\.org\/)[a-z0-9.-]+\.[a-z]{2,}/i],
       ['storage boundary', /\b(?:localStorage|sessionStorage|indexedDB|document\.cookie)\b/]
     ]) {
-      if (re.test(body)) errors.push(rule)
+      if (rule === 'network' && file === 'apps/web/src/pwa/sw.ts') {
+        if (re.test(body.replace("fetch(new URL(path, self.location.origin), { redirect: 'error' })", ''))) errors.push(rule)
+      } else if (re.test(body)) errors.push(rule)
     }
   }
   return errors

@@ -33,6 +33,13 @@ registerRoute(
     url.origin === self.location.origin &&
     !url.search &&
     paths.has(key(url.pathname)),
-  async ({ url }) => (await matchPrecache(key(url.pathname))) ?? Response.error(),
+  async ({ url }) => {
+    const path = key(url.pathname)
+    const cached = await matchPrecache(path).catch(() => undefined)
+    if (cached) return cached
+    return fetch(new URL(path, self.location.origin), { redirect: 'error' }).catch(() =>
+      Response.error(),
+    )
+  },
   'GET',
 )

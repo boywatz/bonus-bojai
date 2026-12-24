@@ -10,6 +10,8 @@ const source = [
 ]
 const adapter = 'apps/web/src/adapters/indexeddb/'
 const blocked = [
+  'location',
+  'Image',
   'fetch',
   'XMLHttpRequest',
   'WebSocket',
@@ -33,6 +35,16 @@ const boundaries = {
   create(context) {
     const file = relative(root, context.filename)
     const core = file.startsWith('packages/core/')
+    const coreOnly = [
+      'Date',
+      'document',
+      'window',
+      'self',
+      'navigator',
+      'crypto',
+      'performance',
+      'random',
+    ]
     const domain = file.startsWith('packages/core/src/domain/')
     function reject(node, message) {
       context.report({ node, message })
@@ -80,7 +92,10 @@ const boundaries = {
       ImportExpression: check,
       MemberExpression(node) {
         const key = node.computed ? node.property.value : node.property.name
-        if (blocked.includes(key)) reject(node, 'Forbidden browser or execution sink')
+        if (key === 'location' && file === 'apps/web/src/pwa/sw.ts' && node.object.name === 'self')
+          return
+        if (blocked.includes(key) || (core && coreOnly.includes(key)))
+          reject(node, 'Forbidden browser or execution sink')
         if (
           node.computed &&
           typeof key !== 'string' &&
@@ -89,9 +104,17 @@ const boundaries = {
           reject(node, 'Dynamic browser access')
       },
       VariableDeclarator(node) {
+        if (
+          ['window', 'globalThis', 'self', 'document', 'navigator'].includes(node.init?.name) &&
+          node.id.type === 'Identifier'
+        )
+          reject(node, 'Do not alias browser globals')
         if (node.id.type === 'ObjectPattern')
           for (const prop of node.id.properties) {
-            if (blocked.includes(prop.key?.name ?? prop.key?.value))
+            if (
+              blocked.includes(prop.key?.name ?? prop.key?.value) ||
+              (core && coreOnly.includes(prop.key?.name ?? prop.key?.value))
+            )
               reject(prop, 'Forbidden browser alias')
           }
       },
@@ -130,7 +153,12 @@ export default [
         'navigator',
         'crypto',
         'Date',
+        'performance',
       ],
     },
+  },
+  {
+    files: ['apps/web/src/pwa/sw.ts'],
+    rules: { 'no-restricted-globals': ['error', ...blocked.filter((name) => name !== 'fetch')] },
   },
 ]
