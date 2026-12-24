@@ -29,6 +29,8 @@ const hashes = files.map((name) => [
     .update(readFileSync(new URL(name, dir)))
     .digest('hex'),
 ])
+for (const [name, hash] of hashes)
+  if (name !== 'sw.js') assert.ok(sw.includes(hash), 'Worker is missing the hash of ' + name)
 console.log(
   'Static inventory SHA256:',
   createHash('sha256').update(JSON.stringify(hashes)).digest('hex'),

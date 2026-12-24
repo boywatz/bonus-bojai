@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 test('installed shell only caches build assets and reopens offline', async ({
   page,
@@ -98,14 +98,17 @@ test('a new worker waits for the open session to close', async ({ page, baseURL,
     }
     res.setHeader('Cache-Control', 'no-store')
     if (url.pathname === '/sw.js') {
-      res.end(
-        (await source.text()).replace(
-          /"revision":"[^"]+","url":"index.html"/,
-          '"revision":"test-' + revision + '","url":"index.html"',
-        ) +
-          '\n// test revision ' +
-          revision,
+      const worker = await source.text()
+      const revised = worker.replace(
+        /"revision":"[^"]+"(?=[^{}]*"url":"index.html")/,
+        '"revision":"test-' + revision + '"',
       )
+      // Fail loudly if the build format changes and no new release is simulated.
+      if (revised === worker) {
+        res.writeHead(500).end()
+        return
+      }
+      res.end(revised + '\n// test revision ' + revision)
     } else if (url.pathname === '/index.html' || url.pathname === '/') {
       res.end((await source.text()).replace('<html ', '<html data-version="' + revision + '" '))
     } else res.end(Buffer.from(await source.arrayBuffer()))
@@ -154,15 +157,77 @@ test('without the worker the page makes no calls on interaction', async ({ brows
   }
 })
 
-test('after cache eviction the controlled page still loads online', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์')
+async function clearCaches(page: Page) {
   await page.evaluate(async () => {
     for (const key of await caches.keys()) await caches.delete(key)
   })
+}
+
+test('after cache eviction reopening online restores offline use', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์')
+  await clearCaches(page)
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.getByRole('status')).toContainText('ยังไม่พร้อมใช้ออฟไลน์')
+  await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์')
+  const paths = await page.evaluate(async () => {
+    const found: string[] = []
+    for (const key of await caches.keys())
+      for (const req of await (await caches.open(key)).keys()) found.push(new URL(req.url).pathname)
+    return found
+  })
+  expect(paths.length).toBeGreaterThanOrEqual(7)
+  for (const path of paths)
+    expect(path).toMatch(
+      /^\/(?:assets\/[\w.-]+\.(js|css)|icons\/\d+.png|index.html|manifest.webmanifest)$/,
+    )
+  await context.setOffline(true)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์')
+})
+
+test('cache repair rejects files from a different release', async ({ page, baseURL }) => {
+  let changed = false
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', baseURL)
+    if (url.origin !== baseURL) {
+      res.writeHead(400).end()
+      return
+    }
+    const source = await fetch(url)
+    for (const header of ['content-type', 'content-security-policy']) {
+      const value = source.headers.get(header)
+      if (value) res.setHeader(header, value)
+    }
+    res.setHeader('Cache-Control', 'no-store')
+    const body = Buffer.from(await source.arrayBuffer())
+    const html = url.pathname === '/' || url.pathname === '/index.html'
+    res.end(changed && html ? body.toString().replace('<html ', '<html data-version="2" ') : body)
+  })
+  server.listen(0, '127.0.0.1')
+  try {
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw Error('Test server unavailable')
+    await page.goto('http://127.0.0.1:' + address.port + '/')
+    await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์')
+    changed = true
+    await clearCaches(page)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('ยังไม่พร้อมใช้ออฟไลน์')
+    const index = await page.evaluate(async () => {
+      for (const key of await caches.keys())
+        for (const req of await (await caches.open(key)).keys())
+          if (new URL(req.url).pathname === '/index.html') return true
+      return false
+    })
+    expect(index).toBe(false)
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
 })
 
 test('an active worker without a controller clears the loading status', async ({ page }) => {
