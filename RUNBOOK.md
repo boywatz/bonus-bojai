@@ -59,7 +59,7 @@ pnpm run preview
 | หลังขึ้นว่าพร้อม เปิด Chrome DevTools → Network → Offline แล้ว reload แบบปกติ | หน้าและคู่มือยังเปิดได้ จากนั้นคืน Network เป็น Online |
 | เปิดเมนูติดตั้งของ browser หากมี | ลองติดตั้งและเปิดจากไอคอน แอปยังเข้าได้ผ่าน URL ปกติ |
 
-ใช้ reload ปกติสำหรับทดสอบ offline เพราะ hard reload อาจข้าม service worker หาก cache ถูกลบ หน้าเปิดแบบออนไลน์ได้ แต่การ reload อย่างเดียวอาจยังไม่ทำให้ออฟไลน์พร้อมอีกครั้ง ดู [Backlog](BACKLOGS.md) หากต้องการเริ่มทดสอบจากครั้งแรก ใช้โปรไฟล์ทดสอบใหม่ หรือเปิด DevTools → Application → Service Workers → Unregister และล้างข้อมูลเฉพาะ origin ทดสอบ แล้วเปิดใหม่ขณะออนไลน์
+ใช้ reload ปกติสำหรับทดสอบ offline เพราะ hard reload อาจข้าม service worker หาก cache ถูกลบ ให้ reload ขณะออนไลน์แล้วรอสถานะ “พร้อมเปิดแบบออฟไลน์” ก่อนตัดเน็ต หากต้องการเริ่มทดสอบจากครั้งแรก ใช้โปรไฟล์ทดสอบใหม่ หรือเปิด DevTools → Application → Service Workers → Unregister และล้างข้อมูลเฉพาะ origin ทดสอบ แล้วเปิดใหม่ขณะออนไลน์
 
 ## 4. ทดลอง Planner ที่ออกแบบไว้
 

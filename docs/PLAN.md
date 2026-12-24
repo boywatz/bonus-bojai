@@ -1,8 +1,8 @@
 # Implementation Plan v1.0 · RC1
 
-23 ธ.ค. 2569 · รอบ W00 · [Phase A](PHASE-A.md) / รอทวนสเปก · ยังไม่อนุมัติ coding หรือ shipment
+23 ธ.ค. 2569 · [Phase A](PHASE-A.md) · W01-A รวมแล้ว · W02 รออนุมัติสเปก · ยังไม่อนุมัติ shipment
 
-ใช้ GitHub Issues สำหรับสถานะงานและ Backlog ตารางนี้ระบุลำดับและขอบเขต อ่าน [กติกา](../AGENTS.md) ก่อน ใช้ [ใบงาน](work/TEMPLATE.md) แยกต่อหนึ่ง slice ตารางนี้เป็นลำดับเสนอ ไม่ใช่การมอบหมาย ทุกงาน W01 เป็นต้นไปยังไม่มีผู้รับหรือจองไฟล์
+ใช้ GitHub Issues สำหรับสถานะงานและ Backlog ตารางนี้ระบุลำดับและขอบเขต อ่าน [กติกา](../AGENTS.md) ก่อน ใช้ [ใบงาน](work/TEMPLATE.md) แยกต่อหนึ่ง slice ตารางนี้เป็นลำดับเสนอ ไม่ใช่การมอบหมาย ดูการมอบหมายและการจองไฟล์ในใบงาน
 
 ## Grounding log
 
@@ -42,5 +42,5 @@ W03 และ W04 ทำขนานได้เมื่อมีการม�
 ## Definition of Done
 
 - ทุกงานต้องมี diff ตรงใบงาน, reviewer, ผล AC ที่เกี่ยวข้อง, หลักฐาน security และเอกสารล่าสุด ผู้ประสานงานปิด Issue หลังตรวจผลรวมตามใบงาน
-- ตอนนี้รันได้เฉพาะ `node scripts/check.mjs` หลัง W01 ต้องกำหนดและรัน `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run lint:security`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build`, `pnpm run test:e2e` และ `pnpm run test:visual` ใน CI ตามคู่มือ รวม baseline และ scan ที่บังคับใน Security
+- รัน `node scripts/check.mjs`, `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run lint:security`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build`, `pnpm run test:e2e` และ `pnpm run test:visual` ใน CI ตามคู่มือ รวม baseline และ scan ที่บังคับใน Security
 - ก่อน shipment ต้องมี release record ระบุ commit, artifact digest, ปีและผู้ตรวจภาษี, ผลทุก AC, browser, headers, diff schema, ข้อจำกัด, ผู้อนุมัติ, URL และรุ่นย้อนกลับ ถ้าตรวจยอดผิด มีข้อมูลรั่ว หรือแผนเสีย ให้หยุดและทำตามแผนฉุกเฉินที่อนุมัติในคู่มือ CI/CD ตรวจความเข้ากันได้ของ schema และ worker ก่อนย้อน ห้ามล้างข้อมูลเครื่องผู้ใช้
