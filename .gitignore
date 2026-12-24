@@ -1,0 +1,16 @@
+# Local plans and credentials
+bonusbojai-plan-*.json
+.env
+.env.*
+*.pem
+*.key
+# Build and test output
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+.DS_Store

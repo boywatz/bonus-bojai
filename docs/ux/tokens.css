@@ -1,0 +1,44 @@
+/* BonusBoJai 0.1 · shared by the specimen and future application */
+:root {
+  --canvas: #fff9f6;
+  --surface: #ffffff;
+  --ink: #251d36;
+  --muted: #685e71;
+  --brand: #c21661;
+  --pressed: #971049;
+  --tint: #ffe1eb;
+  --pop: #ff6c9e;
+  --mint: #93ead1;
+  --sun: #ffda72;
+  --caution: #824100;
+  --warm: #fff0d3;
+  --line: #e8dfe6;
+  --control: #857687;
+  --focus: #5233b7;
+  --font: system-ui, "Leelawadee UI", Tahoma, sans-serif;
+  --caption: 0.875rem;
+  --body: 1rem;
+  --heading: 1.25rem;
+  --title: clamp(1.5rem, 4vw, 2rem);
+  --amount: clamp(2rem, 8vw, 3rem);
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s12: 48px;
+  --radius-control: 12px;
+  --radius-card: 24px;
+  --pill: 999px;
+  --target: 48px;
+  --content: 1080px;
+  --tap: 120ms;
+  --enter: 200ms;
+  --transfer: 420ms;
+  --ease: cubic-bezier(.2,.75,.25,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --tap: 0ms; --enter: 0ms; --transfer: 0ms; }
+}

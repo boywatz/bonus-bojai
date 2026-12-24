@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>โบนัสโบใจ · ทดลองจัดสรรเงิน</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:var(--body)/1.6 var(--font);font-variant-numeric:tabular-nums}
+main{max-width:var(--content);margin:auto;padding:var(--s4) max(var(--s4),env(safe-area-inset-left),env(safe-area-inset-right)) calc(var(--s8) + env(safe-area-inset-bottom))}
+header,.row,button,.mark{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+header{padding-top:env(safe-area-inset-top)}
+.mark{font-size:var(--heading);font-weight:800}
+small,footer{font-size:var(--caption);color:var(--muted)}
+h1,h2,p{margin:0}
+h1{font-size:var(--title);line-height:1.35}
+h2{font-size:var(--heading)}
+.intro{text-align:center;margin:var(--s6) auto}
+.intro p{margin-top:var(--s2);color:var(--muted)}
+.grid{display:grid;gap:var(--s4);align-items:start}
+section{min-width:0;padding:var(--s4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card)}
+.budget{background:var(--tint);border-color:transparent;text-align:center;position:relative}
+.art{display:block;}
+.total{font-weight:800;line-height:1.25;letter-spacing:-.025em;overflow-wrap:anywhere}
+.track{height:var(--s3);background:var(--surface);border-radius:var(--pill);margin:var(--s4) 0 var(--s2);overflow:hidden}
+.fill{height:100%;width:50%;background:var(--brand);transform-origin:left;transition:transform var(--transfer) var(--ease);border-radius:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.status{font-weight:600;overflow-wrap:anywhere}
+.budget[data-over=true]{background:var(--warm)}
+.budget[data-over=true] .status{color:var(--caution)}
+.row{flex-wrap:wrap}
+.status,.row{font-size:var(--caption)}
+.status{margin-top:var(--s2)}
+.item{padding:var(--s2) 0;border-bottom:1px solid var(--line)}
+.item .row{font-size:var(--body)}
+label{display:flex;align-items:center;gap:var(--s2);cursor:pointer;min-height:var(--target)}
+input{accent-color:var(--brand);cursor:pointer;margin:0}
+input:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+button{font:inherit;font-weight:700;min-height:var(--target);justify-content:center;border:0;border-radius:var(--radius-control);background:var(--brand);color:var(--surface);width:100%;cursor:pointer;transition:background var(--tap)}
+button:active,button:hover{background:var(--pressed)}
+#newTrip{margin-top:var(--s4)}
+#reset{background:transparent;color:var(--brand);width:auto;margin:auto}
+footer{text-align:center;margin-top:var(--s6)}
+[hidden]{display:none}
+@media(min-width: 900px){.grid{grid-template-columns:2fr 3fr;gap:var(--s6)}section{padding:var(--s6)}.intro{margin:var(--s12) auto}.budget{position:sticky;top:var(--s4)}}
+/* Wallet layers */
+.grid{gap:var(--s6)}
+.budget{isolation:isolate;margin:54px 4px 8px;padding:var(--s5);border:2px solid var(--brand);box-shadow:0 5px 0 var(--pop),0 7px 0 var(--pressed),0 16px 24px -12px var(--line)}
+.budget::before{content:"";position:absolute;inset:6px;pointer-events:none;border:1px dashed var(--pop);border-radius:18px}
+#bills{transition:transform var(--tap) var(--ease)}
+.back{position:absolute;left:1%;width:98%;height:48px;bottom:100%;background:var(--pressed);border:2px solid var(--brand);border-radius:20px 20px 0 0;transform-origin:left bottom;transform:scaleY(.58);z-index:-2}
+.art{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin:0;width:220px;height:62px;overflow:visible;z-index:-1}
+.clasp{position:absolute;right:-6px;top:18%;background:var(--pop);width:13%;height:44px;border-radius:var(--pill) 8px 8px var(--pill);border:2px solid var(--brand);box-shadow:0 3px var(--pressed);display:grid;place-items:center}
+.clasp:after{content:'';border:2px solid var(--pressed);background:var(--sun);width:16px;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 2px var(--surface)}
+.total{margin-inline:8%;font-size:clamp(1.75rem,7vw,2.625rem)}
+.track{box-shadow:inset 0 2px 3px var(--line)}
+.planner{box-shadow:0 6px 16px -8px var(--line);padding-bottom:var(--s2)}
+.item:last-child{border:0}
+.item .row b{margin-left:auto}
+.item:has(:disabled) .row{color:var(--muted)}
+label{position:relative;min-width:var(--target);font-weight:600}
+input[type=checkbox]{position:absolute;left:0;width:var(--target);height:var(--target);opacity:0}
+.badge{position:relative;width:44px;height:44px;background:var(--canvas);border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;pointer-events:none}
+.badge svg{width:34px;height:34px}
+.badge:after{position:absolute;display:grid;place-items:center;content:'+';bottom:-2px;right:-3px;border:2px solid var(--surface);background:var(--muted);color:var(--surface);font:bold 14px/1 system-ui;width:18px;height:18px;border-radius:50%}
+input:checked+.badge{background:var(--tint)}
+input:checked+.badge:after{background:var(--brand);content:'✓'}
+input:focus-visible+.badge,.slider:focus-within:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.slider{position:relative;height:var(--target);margin-inline:0;border-radius:var(--pill)}
+.rail,.level{position:absolute;left:0;top:50%;transform:translateY(-50%);height:8px;border-radius:var(--pill);background:var(--line);right:0}
+.rail{margin-inline:14px;box-shadow:inset 0 1px 2px var(--control)}
+.level{background:var(--brand);width:var(--portion, 0%)}
+.thumb{position:absolute;left:var(--portion, 0%);top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:28px;height:28px;background:var(--sun);color:var(--ink);border:2px solid var(--caution);border-radius:50%;box-shadow:0 2px var(--caution),0 4px 4px var(--line),inset 0 2px var(--surface);transition:transform var(--tap)}
+.thumb::before{content:'฿';font-weight:800;font-size:16px;line-height:19px;width:19px;text-align:center;border:1px solid var(--caution);border-radius:50%;transform:rotate(var(--spin, 0deg))}
+input[type=range]{width:100%;height:var(--target);position:absolute;inset:0;opacity:0;touch-action:pan-y;appearance:none}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:28px;height:var(--target)}
+input[type=range]::-moz-range-thumb{width:28px;height:var(--target);border:0}
+.slider:has(:disabled){opacity:.55}
+.slider:has(:disabled) input{cursor:default}
+.slider:has(:active) .thumb{transform:translate(-50%,-60%) scale(1.12)}
+#newTrip{margin:var(--s2) 0;box-shadow:0 3px var(--pressed)}
+#newTrip:active{box-shadow:none}
+footer{margin-top:var(--s2)}
+@media(min-width:900px){
+ .budget{top:88px}
+ .art{height:94px;width:300px}
+ .budget{margin-top:80px}
+ .intro{margin:var(--s6) auto}
+ .item{padding-block:var(--s3)}
+}
+@media(max-width:899.98px){
+ main{height:100vh;height:100dvh;display:flex;flex-direction:column;padding-bottom:max(var(--s2),env(safe-area-inset-bottom));gap:var(--s3);max-width:620px}
+ .intro{display:none}
+ .grid{grid-template-rows:auto minmax(0,1fr);min-height:0;flex:1;gap:var(--s4);align-items:stretch}
+ .planner{display:flex;flex-direction:column;min-height:0;padding:var(--s3) var(--s4)}
+ #list{flex:1;overflow:auto;overscroll-behavior-y:contain;scroll-padding-block:8px;margin-inline:-8px;padding:4px 8px}
+ #newTrip{flex:none;margin-bottom:4px}
+ footer{margin:0;display:flex;align-items:center;justify-content:space-between;gap:var(--s2);font-size:12px}
+ #reset{flex-shrink:0;margin:0}
+ .status{margin-top:var(--s1)}
+ .track{margin-top:var(--s2)}
+}
+@media(max-width:899.98px) and (max-height:735px){
+ main{gap:6px;padding-top:6px}
+ .budget{margin-top:28px;padding:12px 16px}
+ .art{height:36px}
+ .back{height:26px}
+ .clasp{height:32px}
+ .budget:not([data-over=true]) .status{display:none}
+ .grid{gap:12px}
+ .planner{padding-block:6px}
+}
+@media(max-width:899.98px) and (max-height:565px){
+ header,.art,.back,.clasp,.budget .row,.status,.track,.planner h2,footer small{display:none}
+ .budget{margin-top:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px}
+ .total{font-size:var(--heading);margin:0}
+ footer{justify-content:center}
+ #reset{padding:0;min-height:var(--target)}
+ main{min-height:270px}
+}
+@media(prefers-reduced-motion:reduce){.thumb::before{transform:none}.slider:has(:active) .thumb{transform:translate(-50%,-50%)}}
+@media(forced-colors:active){
+ input[type=checkbox],input[type=range]{opacity:1;appearance:auto;position:static}
+ .badge,.rail{display:none}
+}
+</style>
+<main>
+<header><div class="mark"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="11" fill="var(--brand)"/><path d="M7 12 Q16 29 25 12" fill="none" stroke="var(--surface)" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="10" r="4" fill="var(--sun)"/></svg>โบนัสโบใจ</div><small>ตัวอย่าง · 0.2</small></header>
+<div class="intro"><h1>โบนัสก้อนนี้ อยากทำอะไรบ้าง?</h1><p>ลองแบ่งให้บ้าน ให้ทริป แล้วเก็บไว้ให้ตัวเอง</p></div>
+<div class="grid">
+<section class="budget" aria-label="สรุปงบ">
+<div class="back"></div><div class="clasp" aria-hidden="true"></div>
+<svg class="art" viewBox="0 0 220 62" aria-hidden="true">
+<defs><clipPath id="lip"><rect width="220" height="62"/></clipPath></defs>
+<g clip-path="url(#lip)" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+<g id="bills">
+ <g transform="rotate(-15 75 55)">
+ <rect x="20" y="22" width="104" height="68" rx="8" fill="var(--sun)"/>
+ <path d="M29 34h86v43H29z" fill="none"/></g>
+ <g transform="rotate(10 135 55)">
+ <rect x="78" y="12" width="116" height="70" rx="7" fill="var(--mint)"/>
+ <rect x="86" y="20" width="100" height="54" rx="5" fill="none"/>
+ <circle cx="136" cy="47" r="19" fill="var(--surface)"/>
+ <path d="M130 46v2m12-2v2m-9 5q3 3 6 0" fill="none"/></g>
+</g>
+<g id="buddy"><circle cx="69" cy="49" r="26" fill="var(--sun)"/>
+<circle cx="69" cy="49" r="21" fill="none" stroke="var(--caution)" stroke-width="1.4"/>
+<path d="M60 43v3m18-3v3m-14 5q5 6 10 0" stroke-width="3" fill="none"/>
+<path d="M54 49h3m24 0h3" stroke="var(--pop)" stroke-width="4"/></g>
+<path d="M14 15v12m-6-6h12m182 6v12m-6-6h12" stroke="var(--brand)"/>
+</g></svg>
+<b>งบโบนัสคงเหลือ</b><div class="total">฿67,500</div>
+<div class="track" aria-hidden="true"><div class="fill"></div></div>
+<div class="row"><span id="spent">จัดสรรแล้ว ฿67,500</span><span>จาก ฿135,000</span></div>
+<p class="status">ยังมีงบให้วางแผนต่อ</p>
+<span role="status" class="sr"></span>
+</section>
+<section class="planner"><h2>แผนของฉัน</h2>
+<div id="list" role="region" aria-label="รายการในแผน" tabindex="0"></div>
+<button id="newTrip">＋ เพิ่มตั๋วไปญี่ปุ่น ฿20,000</button>
+</section></div>
+<footer><small>ข้อมูลสมมติ · ไม่บันทึก</small><button id="reset">เริ่มลองใหม่</button></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const money=n=>(n<0?'−':'')+'฿'+Math.abs(n).toLocaleString('en-US')
+const budget=135000
+let settle, left=67500, frame, announce, shown=67500
+const drawings=[
+ 'M5 18 20 5l15 13v16H5Z M16 34V23h8v11',
+ 'M5 19Q5 10 18 10H25L32 5V15L37 17V25L32 26L29 34H24V30H14V34H9L6 26Q0 24 5 19Z M14 14h7',
+ 'M3 22 16 16L17 6Q20 1 23 6L24 16L37 22V26L23 23L22 31L27 34V36L20 35L13 36V34L18 31L17 23L3 26Z',
+ 'M4 16Q4 10 12 10H28Q36 10 36 16L38 29Q36 37 30 31L26 25H14L10 31Q4 37 2 29Z M9 17h7m-3-3v7m13-4h1m3 3h1',
+ 'M5 30V8L13 13Q20 10 27 13L35 8V30Q20 40 5 30Z',
+ 'M5 17H35V34H5Z M3 12H37V20H3Z M20 12Q4 12 11 5Q15 2 20 12Q25 2 29 5Q36 12 20 12V34'
+]
+function badge(i){
+ const icon=document.createElement('span')
+ icon.className='badge';icon.setAttribute('aria-hidden','true')
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 40 40')
+ function draw(path,fill){
+  const shape=document.createElementNS(svg.namespaceURI,'path')
+  for(const [key,val] of Object.entries({d:path,fill,stroke:'var(--ink)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}))shape.setAttribute(key,val)
+  svg.append(shape)
+ }
+ draw(drawings[i],'var(--'+['pop','mint','sun','mint','sun','pop'][i]+')')
+ if(i===4)draw('M14 20v2m12-2v2m-9 4q3 4 6 0','none')
+ if(i===1)draw('M27 18v1','none')
+ icon.append(svg);return icon
+}
+const entries=[['โปะบ้าน',50000],['เก็บเงินสำรอง',17500],['ตั๋วไปญี่ปุ่น',20000],['ซื้อของเล่น',12500],['กองทุนน้องแมว',5000],['ของขวัญให้บ้าน',10000]]
+function update(animate=true){
+ const used=[...document.querySelectorAll('.item')].reduce((sum,row)=>sum+(row.querySelector('[type=checkbox]').checked?Number(row.querySelector('[type=range]').value):0),0)
+ const next=budget-used,delta=next-left
+ const total=$('.total'), panel=$('.budget'), status=$('.status')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ cancelAnimationFrame(frame)
+ clearTimeout(announce)
+ panel.dataset.over=next<0
+ $('.fill').style.transitionDuration=animate?'var(--transfer)':'0ms'
+ $('.fill').style.transform='scaleX('+Math.min(2,2*used/budget)+')'
+ $('#spent').textContent='จัดสรรแล้ว '+money(used)
+ const duration=parseFloat(getComputedStyle(panel).getPropertyValue('--transfer'))
+ if(animate && duration && !reduced && delta){
+  const start=performance.now(),from=shown
+  const coin=$('#buddy')
+  coin.getAnimations().forEach(a=>a.cancel())
+  coin.animate([{transform:'translateY(0)'},{transform:'translateY('+(delta<0?12:-8)+'px)',offset:.55},{transform:'translateY(0)'}],{duration,easing:'ease-out'})
+  const tick=t=>{
+   const ratio=Math.min(1,Math.max(0,(t-start)/duration))
+   shown=Math.round(from+(next-from)*(1-(1-ratio)**3))
+   total.textContent=money(shown)
+   if(ratio<1)frame=requestAnimationFrame(tick)
+  }
+  frame=requestAnimationFrame(tick)
+ }else {shown=next;total.textContent=money(next)}
+ left=next
+ const text=next<0?'ขาดอีก '+money(-next)+' ลองปรับรายการได้เลย':next===0?'จัดสรรครบพอดี':'จัดสรรแล้ว '+Math.floor(used*100/budget)+'% · ยังปรับได้เสมอ'
+ status.textContent=text
+ announce=setTimeout(()=>$('.sr').textContent=next<0?text:'งบคงเหลือ '+money(next),animate?duration:150)
+}
+function add(i,enabled=true){
+ const [name,value]=entries[i]
+ const row=document.createElement('div')
+ row.className='item'
+ const head=document.createElement('div'),label=document.createElement('label'),check=document.createElement('input'),amount=document.createElement('b'),range=document.createElement('input')
+ head.className='row'
+ check.type='checkbox';check.checked=enabled;range.disabled=!enabled
+ label.append(check,badge(i),name)
+ range.type='range';range.max=150000;range.step=500;range.value=value;range.setAttribute('aria-label','ปรับยอด '+name)
+ const slider=document.createElement('div'),rail=document.createElement('div'),level=document.createElement('div'),thumb=document.createElement('div')
+ slider.className='slider';rail.className='rail';level.className='level';thumb.className='thumb'
+ rail.setAttribute('aria-hidden','true');rail.append(level,thumb);slider.append(rail,range)
+ function sync(){
+  const part=range.value/range.max
+  rail.style.setProperty('--portion',part*100+'%')
+  rail.style.setProperty('--spin',(part-value/range.max)*720+'deg')
+  amount.textContent=money(+range.value);range.setAttribute('aria-valuetext',range.value+' บาท')}
+ sync()
+ let last=value
+ range.oninput=()=>{
+  sync();update(false)
+  const bills=$('#bills')
+  clearTimeout(settle)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const tilt=Math.sign(range.value-last)
+   bills.style.transform='translate('+tilt*5+'px,'+tilt*5+'px)'
+   settle=setTimeout(()=>bills.style.removeProperty('transform'),110)
+  }
+  last=+range.value
+ }
+ check.onchange=()=>{range.disabled=!check.checked;update()}
+ head.append(label,amount);row.append(head,slider);if(i===2)$('#list').prepend(row);else $('#list').append(row)
+ return check
+}
+$('#newTrip').onclick=()=>{
+ const check=add(2);$('#list').scrollTop=0;$('#newTrip').hidden=true;check.focus({preventScroll:true})
+ const row=check.closest('.item')
+ if(matchMedia('(min-width:900px)').matches)row.scrollIntoView({block:'nearest'})
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)row.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],parseFloat(getComputedStyle(row).getPropertyValue('--enter')))
+ update()
+}
+function reset(){clearTimeout(settle);$('#bills').style.removeProperty('transform');$('#list').replaceChildren();[0,1,3,4,5].forEach(i=>add(i,i<2));$('#list').scrollTop=0;$('#newTrip').hidden=false;update(false)}
+$('#reset').onclick=reset
+reset()
+</script>
+</html>
