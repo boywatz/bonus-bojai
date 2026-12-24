@@ -43,3 +43,16 @@ registerRoute(
   },
   'GET',
 )
+
+// Report readiness for this worker's exact precache revision.
+self.addEventListener('message', (event) => {
+  const port = event.ports[0]
+  if (event.data !== 'offline-readiness' || !port) return
+  const checks = Array.from(paths, (path) => matchPrecache(path))
+  event.waitUntil(
+    Promise.all(checks).then(
+      (responses) => port.postMessage(responses.every(Boolean)),
+      () => port.postMessage(false),
+    ),
+  )
+})

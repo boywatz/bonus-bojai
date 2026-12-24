@@ -18,13 +18,37 @@ export function useShell() {
       const sw = navigator.serviceWorker
       const registration = await sw.register('/sw.js', { scope: '/' })
       if (signal.aborted) return
+      let generation = 0
+      let controlTimer: ReturnType<typeof setTimeout>
+      let cancelProbe: (() => void) | undefined
+      signal.addEventListener('abort', () => {
+        clearTimeout(controlTimer)
+        cancelProbe?.()
+      })
       function sync() {
-        if (!registration.active) return
-        if (!sw.controller) {
-          unavailable()
+        const current = ++generation
+        clearTimeout(controlTimer)
+        cancelProbe?.()
+        const controller = sw.controller
+        if (!controller) {
+          if (registration.active) controlTimer = setTimeout(unavailable, 750)
           return
         }
-        setState(registration.waiting ? 'update' : 'ready')
+        const { port1, port2 } = new MessageChannel()
+        const timeout = setTimeout(() => finish(false), 1500)
+        function finish(ready: boolean) {
+          clearTimeout(timeout)
+          port1.close()
+          if (!signal.aborted && current === generation) {
+            setState(registration.waiting ? 'update' : ready ? 'ready' : 'unavailable')
+          }
+        }
+        cancelProbe = () => {
+          clearTimeout(timeout)
+          port1.close()
+        }
+        port1.onmessage = (event) => finish(event.data === true)
+        controller.postMessage('offline-readiness', [port2])
       }
       const watch = () => {
         const worker = registration.installing

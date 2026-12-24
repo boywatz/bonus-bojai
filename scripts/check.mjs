@@ -54,6 +54,10 @@ function inspect(file, body) {
   }
   return errors
 }
+const workerPath = 'apps/web/src/pwa/sw.ts'
+const workerFallback = "fetch(new URL(path, self.location.origin), { redirect: 'error' })"
+assert.deepEqual(inspect(workerPath, workerFallback), [])
+assert.deepEqual(inspect(workerPath, workerFallback + '; fetch(otherPath)'), ['network'])
 assert.deepEqual(inspect('src/ui.tsx','fetch(url); node.innerHTML = data; console.log(data); localStorage'), ['network','HTML or code execution','logging','storage boundary'])
 assert.deepEqual(inspect('src/lib/storage.ts','localStorage.getItem(key)'), ['storage boundary'])
 assert.deepEqual(inspect('docs/test.md','gh'+'p_'+'x'.repeat(36)), ['possible credential'])

@@ -12,9 +12,22 @@ test('installed shell only caches build assets and reopens offline', async ({
     if (message.type() === 'error') problems.push(message.text())
   })
   context.on('request', (request) => requests.push(request.url()))
+  const prematureWarnings: string[] = []
+  await page.exposeFunction('recordOfflineWarning', (value: string) =>
+    prematureWarnings.push(value),
+  )
+  await page.addInitScript(() => {
+    const report = (globalThis as unknown as { recordOfflineWarning: (value: string) => void })
+      .recordOfflineWarning
+    new MutationObserver(() => {
+      const text = document.querySelector('[role="status"]')?.textContent ?? ''
+      if (text.includes('ยังไม่พร้อมใช้ออฟไลน์')) report(text)
+    }).observe(document, { subtree: true, childList: true, characterData: true })
+  })
   const response = await page.goto('/')
   expect(response?.headers()['content-security-policy']).toContain("connect-src 'none'")
   await expect(page.getByRole('status')).toHaveText('พร้อมเปิดแบบออฟไลน์', { timeout: 12000 })
+  expect(prematureWarnings).toEqual([])
   const cache = await page.evaluate(async () => {
     const names = await caches.keys()
     const urls: string[] = []
@@ -149,6 +162,7 @@ test('after cache eviction the controlled page still loads online', async ({ pag
   })
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('ยังไม่พร้อมใช้ออฟไลน์')
 })
 
 test('an active worker without a controller clears the loading status', async ({ page }) => {
