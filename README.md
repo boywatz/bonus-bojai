@@ -4,9 +4,11 @@
 
 **สถาปัตยกรรมที่เลือก** React + Vite และ IndexedDB ผ่าน Dexie บันทึกได้ 5 แผนในเครื่อง อ่าน [Modular Hexagonal และ pnpm Workspaces](docs/technical/decisions/ADR-006.md) และ [การเก็บข้อมูล](docs/technical/decisions/ADR-005.md) ก่อนออกแบบงาน
 
-**สถานะ** [Phase A · เอกสาร v1.0 RC1](docs/PHASE-A.md) พร้อมให้เจ้าของทวน ยังไม่มีแอปให้รันหรือ release ต้นแบบเป็นตัวอย่าง UX เท่านั้น
+**สถานะ** [Phase A · เอกสาร v1.0 RC1](docs/PHASE-A.md) พร้อมให้เจ้าของทวน รวม PWA shell จาก W01-A แล้ว ช่วงนี้พัฒนาบน local และยังไม่เชื่อม Vercel Production
 
 ## เริ่มทำงาน
+
+เปิด [ดัชนี Wiki](docs/wiki/INDEX.md) และ [สถานะส่งต่อ](docs/wiki/HANDOFF.md) ก่อนเลือกเอกสารตามใบงาน
 
 อ่าน [กติกากลาง](AGENTS.md) แล้วดู [ลำดับงาน](docs/PLAN.md) กับ GitHub Issue ที่ได้รับมอบหมาย ก่อนแก้ไฟล์ทุกครั้ง สำหรับเครื่องมือที่ไม่อ่าน AGENTS.md อัตโนมัติ ให้ orchestrator แนบข้อความนี้ทุกครั้ง โดยแทนค่าช่องในวงเล็บ
 
