@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "jsx": "react-jsx", "types": ["node"], "noEmit": true },
+  "include": [
+    "apps/web/src",
+    "apps/web/vite.config.ts",
+    "tests/smoke/**/*.ts",
+    "e2e/smoke/**/*.ts",
+    "*.config.ts"
+  ],
+  "exclude": ["apps/web/src/pwa/sw.ts"]
+}

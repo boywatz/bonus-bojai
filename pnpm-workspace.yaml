@@ -1,0 +1,8 @@
+packages:
+  - apps/web
+  - packages/core
+strictPeerDependencies: true
+onlyBuiltDependencies: []
+# workbox-build 7.4.1 pins the older glob line. Verify the injected inventory on every build.
+overrides:
+  'workbox-build@7.4.1>glob': 15.0.10

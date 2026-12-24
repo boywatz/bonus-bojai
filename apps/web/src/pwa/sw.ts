@@ -1,0 +1,38 @@
+import { setCacheNameDetails, clientsClaim } from 'workbox-core'
+import { precache, matchPrecache } from 'workbox-precaching'
+import { registerRoute } from 'workbox-routing'
+
+declare const self: ServiceWorkerGlobalScope & {
+  __WB_MANIFEST: Array<{ url: string; revision: string | null }>
+}
+setCacheNameDetails({ prefix: 'bonusbojai' })
+const entries = self.__WB_MANIFEST
+const paths = new Set(
+  entries.map((entry) => {
+    const url = typeof entry === 'string' ? entry : entry.url
+    const asset = new URL(url, self.location.origin)
+    if (
+      asset.origin !== self.location.origin ||
+      asset.search ||
+      asset.hash ||
+      !/^\/(?:index\.html|manifest\.webmanifest|assets\/[\w.-]+\.(?:css|js)|icons\/(?:180|192|512)\.png)$/.test(
+        asset.pathname,
+      )
+    )
+      throw new Error('Unexpected application asset')
+    return asset.pathname
+  }),
+)
+precache(entries)
+clientsClaim()
+// No skipWaiting. An installed update waits for the previous clients to close.
+const key = (path: string) => (path === '/' ? '/index.html' : path)
+registerRoute(
+  ({ url, request }) =>
+    request.method === 'GET' &&
+    url.origin === self.location.origin &&
+    !url.search &&
+    paths.has(key(url.pathname)),
+  async ({ url }) => (await matchPrecache(key(url.pathname))) ?? Response.error(),
+  'GET',
+)

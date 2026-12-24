@@ -1,0 +1,145 @@
+@import '../../../docs/ux/tokens.css';
+@import 'tailwindcss/utilities' source(none);
+@source "./main.tsx";
+
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+body {
+  font: var(--body)/1.6 var(--font);
+  background: var(--canvas);
+  color: var(--ink);
+}
+.shell {
+  max-width: var(--content);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(var(--s4), env(safe-area-inset-top))
+    max(var(--s4), env(safe-area-inset-right), env(safe-area-inset-left))
+    max(var(--s4), env(safe-area-inset-bottom));
+}
+.brand {
+  font-size: var(--heading);
+  font-weight: 800;
+  gap: var(--s2);
+}
+.brand img {
+  border-radius: var(--radius-control);
+}
+.tag {
+  background: var(--tint);
+  color: var(--pressed);
+  font-size: var(--caption);
+  border-radius: var(--pill);
+  padding: var(--s1) var(--s3);
+}
+main {
+  margin: auto;
+  text-align: center;
+  padding: var(--s8) 0;
+}
+.pocket {
+  width: min(70vw, 300px);
+  margin: 0 auto var(--s6);
+  filter: drop-shadow(0 8px 5px var(--line));
+}
+.pocket svg {
+  display: block;
+}
+h1 {
+  font-size: var(--amount);
+  font-weight: 800;
+  line-height: 1.35;
+}
+p {
+  color: var(--muted);
+  margin-top: var(--s3);
+}
+button {
+  margin-top: var(--s6);
+  min-height: var(--target);
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 700;
+  padding: var(--s3) var(--s6);
+  color: var(--surface);
+  background: var(--brand);
+  cursor: pointer;
+  box-shadow: 0 3px var(--pressed);
+  transition: background var(--tap);
+}
+button:is(:hover, :active) {
+  background: var(--pressed);
+}
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.status,
+footer {
+  color: var(--muted);
+  text-align: center;
+  font-size: var(--caption);
+}
+.status {
+  margin: var(--s5) auto 0;
+  max-width: 34ch;
+}
+dialog {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  max-width: min(92vw, 420px);
+  padding: var(--s6);
+  border-radius: var(--radius-card);
+}
+dialog::backdrop {
+  background: var(--ink);
+  opacity: 0.4;
+}
+h2 {
+  font-size: var(--heading);
+}
+dialog button {
+  width: 100%;
+}
+strong {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coin {
+    animation: arrive var(--transfer) var(--ease);
+  }
+  @keyframes arrive {
+    from {
+      transform: translateY(-12px);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+}
+
+header {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+body,
+button,
+dialog {
+  overflow-wrap: anywhere;
+}
+main,
+dialog {
+  min-width: 0;
+}
