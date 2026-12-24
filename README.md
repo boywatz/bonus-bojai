@@ -6,6 +6,8 @@
 
 **สถานะ** [Phase A · เอกสาร v1.0 RC1](docs/PHASE-A.md) พร้อมให้เจ้าของทวน รวม PWA shell จาก W01-A แล้ว ช่วงนี้พัฒนาบน local และยังไม่เชื่อม Vercel Production
 
+ทดสอบด้วยตัวเองบน localhost ตาม [RUNBOOK](RUNBOOK.md)
+
 ## เริ่มทำงาน
 
 เปิด [ดัชนี Wiki](docs/wiki/INDEX.md) และ [สถานะส่งต่อ](docs/wiki/HANDOFF.md) ก่อนเลือกเอกสารตามใบงาน
