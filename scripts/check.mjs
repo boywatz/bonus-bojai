@@ -43,18 +43,23 @@ function inspect(file, body) {
     for (const [rule, re] of [
       ['network', /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|WebTransport|RTCPeerConnection|axios)\b/],
       ['HTML or code execution', /\b(?:dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|eval|Function)\b/],
-      ['logging', /\bconsole\s*[.\[]/],
+      ['logging', /\bconsole\s*[.[]/],
       ['remote asset', /(?:https?:)?\/\/(?!www\.w3\.org\/)[a-z0-9.-]+\.[a-z]{2,}/i],
       ['storage boundary', /\b(?:localStorage|sessionStorage|indexedDB|document\.cookie)\b/]
     ]) {
-      if (rule === 'storage boundary' && file === 'src/lib/storage.ts') continue
-      if (re.test(body)) errors.push(rule)
+      if (rule === 'network' && file === 'apps/web/src/pwa/sw.ts') {
+        if (re.test(body.replace("fetch(new URL(path, self.location.origin), { redirect: 'error' })", ''))) errors.push(rule)
+      } else if (re.test(body)) errors.push(rule)
     }
   }
   return errors
 }
+const workerPath = 'apps/web/src/pwa/sw.ts'
+const workerFallback = "fetch(new URL(path, self.location.origin), { redirect: 'error' })"
+assert.deepEqual(inspect(workerPath, workerFallback), [])
+assert.deepEqual(inspect(workerPath, workerFallback + '; fetch(otherPath)'), ['network'])
 assert.deepEqual(inspect('src/ui.tsx','fetch(url); node.innerHTML = data; console.log(data); localStorage'), ['network','HTML or code execution','logging','storage boundary'])
-assert.deepEqual(inspect('src/lib/storage.ts','localStorage.getItem(key)'), [])
+assert.deepEqual(inspect('src/lib/storage.ts','localStorage.getItem(key)'), ['storage boundary'])
 assert.deepEqual(inspect('docs/test.md','gh'+'p_'+'x'.repeat(36)), ['possible credential'])
 assert.deepEqual(inspect('bonusbojai-plan-test.json','{}'), ['private file'])
 for (const path of required) if (!files.has(path) || !existsSync(path)) issues.push(path+' missing')

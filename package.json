@@ -1,0 +1,32 @@
+{
+  "name": "bonus-bojai",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=24.2.0 <25"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @bonus/core build && pnpm --filter @bonus/web dev",
+    "build": "pnpm --filter @bonus/core build && pnpm --filter @bonus/web build && node scripts/verify-build.mjs",
+    "preview": "node scripts/serve.mjs",
+    "lint": "eslint . --max-warnings 0 && prettier --check apps packages tests e2e *.ts *.mjs",
+    "lint:security": "node scripts/check.mjs && node --test tests/smoke/boundaries.test.mjs && pnpm audit --audit-level high",
+    "typecheck": "pnpm --filter @bonus/core build && tsc --noEmit && tsc -p apps/web/tsconfig.worker.json",
+    "test": "pnpm --filter @bonus/core build && vitest run",
+    "test:e2e": "playwright test smoke.spec",
+    "test:visual": "playwright test visual.spec"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "@eslint/js": "10.0.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2",
+    "sharp": "0.35.6"
+  }
+}
