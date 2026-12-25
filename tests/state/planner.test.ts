@@ -625,6 +625,16 @@ describe.each([
     },
   )
 
+  test('a revert asked for after close removes nothing', async () => {
+    const { planner, store } = tab(open().store)
+    const editor = await value(planner.create(2570))
+    editor.change(filled(editor, { name: 'เก็บไว้' }))
+    await editor.flush()
+    editor.close()
+    expect(kind(await editor.revert())).toBe('conflict')
+    expect((await value(store.readDraft('new')))?.payload.name).toBe('เก็บไว้')
+  })
+
   test('close drops the waiting write', async () => {
     const { planner, timers, store } = tab(open().store)
     const editor = await value(planner.create(2570))

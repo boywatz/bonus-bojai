@@ -250,6 +250,7 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
       return job
     },
     revert() {
+      if (closed) return Promise.resolve(conflict)
       stopTimer()
       return inTurn(async () => {
         const result = await discard()
