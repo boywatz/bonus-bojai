@@ -35,13 +35,17 @@ export function useShell() {
           return
         }
         const { port1, port2 } = new MessageChannel()
-        const timeout = setTimeout(() => finish(false), 1500)
-        function finish(ready: boolean) {
-          clearTimeout(timeout)
-          port1.close()
+        // A repair can outlast this limit, so a late answer may still update the status.
+        const timeout = setTimeout(() => show(false), 1500)
+        function show(ready: boolean) {
           if (!signal.aborted && current === generation) {
             setState(registration.waiting ? 'update' : ready ? 'ready' : 'unavailable')
           }
+        }
+        function finish(ready: boolean) {
+          clearTimeout(timeout)
+          port1.close()
+          show(ready)
         }
         cancelProbe = () => {
           clearTimeout(timeout)
