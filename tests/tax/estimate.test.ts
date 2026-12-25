@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   TAX_RULES,
+  annualTaxSatang,
   estimateIncome,
   findTaxRule,
   progressiveTaxSatang,
@@ -258,5 +259,44 @@ describe('missing and unusable data', () => {
     const income = structuredClone(net3)
     run(income)
     expect(income).toEqual(net3)
+  })
+})
+
+describe('review follow-up', () => {
+  const gross: Income = {
+    grossMonthlySatang: b(50_000),
+    bonus: months(2),
+    taxChoice: percent(1_000),
+  }
+  test('percent choice still estimates salary with the rule and its notes', () => {
+    const r = run(gross)
+    expect(value(r.netSalary)).toBe(47_708.33)
+    expect(r.taxRuleId).toBe(rule.id)
+    expect(r.notes).toEqual(
+      expect.arrayContaining([
+        'deductions-not-included',
+        'salary-estimate-excludes-other-deductions',
+      ]),
+    )
+  })
+  test('yearly tax rounds half a satang up', () => {
+    expect(annualTaxSatang(25_000_010, 0, rule)).toBe(1)
+  })
+  test('deductions reach the salary estimate', () => {
+    const r = run({ ...gross, deductionsSatang: b(10_000) })
+    expect(r.netSalary).toMatchObject({ satang: 4_779_167 })
+  })
+  test('baht tax equal to the bonus leaves zero', () => {
+    const r = run({ bonus: fixed(100_000), taxChoice: amount(100_000) })
+    expect([value(r.bonusTax), value(r.netBonus)]).toEqual([100_000, 0])
+  })
+  test('entered salary with automatic tax makes an estimated total', () => {
+    expect(run(net3).totalIncoming).toMatchObject({ source: 'estimated' })
+  })
+  test('an unvalidated rate above 100% gives no negative bonus', () => {
+    const r = run({ ...net3, taxChoice: percent(20_000) })
+    for (const result of [r.bonusTax, r.netBonus, r.totalIncoming])
+      expect(value(result)).toBe('deduction-exceeds-bonus')
+    expect(r.effectiveRateBps).toBeNull()
   })
 })

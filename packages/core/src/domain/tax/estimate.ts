@@ -36,7 +36,9 @@ function bonusTax(income: Income, gross: Amount, prior: Amount, rule: TaxRule | 
   const choice = income.taxChoice
   if (choice.kind === 'percent') {
     const satang = applyRateBps(gross.satang, choice.rateBps)
-    return satang === null ? unknown('overflow') : known(satang, 'derived')
+    if (satang === null) return unknown('overflow')
+    // An unvalidated rate above 100% must not produce a negative net bonus.
+    return satang > gross.satang ? unknown('deduction-exceeds-bonus') : known(satang, 'derived')
   }
   if (choice.kind === 'amount') {
     if (!isSafeAmount(choice.amountSatang)) return unknown('overflow')
