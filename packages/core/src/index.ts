@@ -1,5 +1,6 @@
 export * from './domain/money/index.js'
-export * from './domain/plan/types.js'
+export * from './domain/plan/schema.js'
+export type * from './domain/plan/types.js'
 export * from './domain/plan/validate.js'
 export * from './domain/tax/index.js'
 export * from './domain/bonus/index.js'

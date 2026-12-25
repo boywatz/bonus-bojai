@@ -137,6 +137,23 @@ export function memoryStore(): StoreHarness {
       drafts.delete(id)
       return done(null)
     },
+    async deleteUnreadablePlan(id) {
+      if (!plans.has(id)) return done(null)
+      if (readPlan(id).ok) return conflict()
+      const stop = blocked()
+      if (stop) return stop
+      plans.delete(id)
+      drafts.delete(id)
+      return done(null)
+    },
+    async discardUnreadableDraft(slot) {
+      if (!drafts.has(slot)) return done(null)
+      if (readSlot(slot).ok) return conflict()
+      const stop = blocked()
+      if (stop) return stop
+      drafts.delete(slot)
+      return done(null)
+    },
   }
 
   return {

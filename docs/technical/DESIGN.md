@@ -11,7 +11,7 @@ RC1 · ดู [สถานะ Phase A](../PHASE-A.md) และ [Master](../bus
 | Toolchain | Node 24, pnpm Workspaces, root private, pnpm-lock.yaml เดียว, pnpm install --frozen-lockfile, TypeScript strict + noUncheckedIndexedAccess, ESLint flat config และ Prettier เลือก patch ที่เข้ากันเมื่อเริ่ม W01 |
 | หน้าเว็บ | React + Vite, Tailwind CSS อ้าง [tokens](../ux/tokens.css), native controls, SVG local, CSS และ Web Animations API ตาม [Design System](../ux/DESIGN-SYSTEM.md) |
 | State | useReducer + Context สำหรับ session ที่เปิด แยก string ที่พิมพ์ค้างจากค่าที่ตรวจแล้ว คำนวณผลด้วย pure functions ใน core |
-| Data | Zod strict ที่ขอบเขตข้อมูล ตรวจ invariant ใน core, IndexedDB ผ่าน Dexie adapter เท่านั้น |
+| Data | Zod schema ใน core เป็นแหล่งเดียวของรูปข้อมูล plan และ draft ชนิด TypeScript สร้างจาก schema ตรวจ invariant ใน core ตาม [ADR-009](decisions/ADR-009.md), IndexedDB ผ่าน Dexie adapter เท่านั้น |
 | PWA | เสนอ vite-plugin-pwa + Workbox แบบ injectManifest ตรวจไฟล์ที่ cache ตาม [ADR-003](decisions/ADR-003.md) ไม่เปิด runtime caching ทั่วไป |
 | Verify | Vitest, Testing Library + user-event, Playwright Chromium และ WebKit, axe-core, keyboard และ device จริง |
 | Delivery | pnpm run build ที่ root เรียก [Vite build](https://vite.dev/guide/static-deploy.html) ของเว็บ เสิร์ฟเฉพาะ apps/web/dist บน Vercel ผ่าน Git Integration ตาม [ADR-008](decisions/ADR-008.md) ใช้ [GitHub Actions และ Owner Promote](RELEASE.md) ตรวจ headers และ [Security](SECURITY.md) ไม่มี API หรือ runtime secret |
@@ -37,15 +37,15 @@ e2e/                     production build
 
 | ฝั่งที่เรียก | เรียกได้ | ข้อห้าม |
 | --- | --- | --- |
-| domain | pure TypeScript ภายใน domain | ห้าม React, Dexie, DOM, network, เวลาและ ID แบบสุ่มในสูตร |
+| domain | pure TypeScript ภายใน domain และ zod | ห้าม React, Dexie, DOM, network, เวลาและ ID แบบสุ่มในสูตร |
 | application | domain และ port ที่เป็นเจ้าของ | ห้าม import adapter หรือ app |
 | React features | public API ของ core, UI และ use cases ที่รับเข้ามา | ห้าม deep import, DB และสูตรที่ซ้ำกับ core |
-| Dexie adapter | port และ types ที่ core export, Dexie และ validator | ห้ามพึ่ง React หรือส่ง object ของ Dexie ออกนอก adapter |
+| Dexie adapter | port, types และ validator ที่ core export กับ Dexie | ห้ามพึ่ง React หรือส่ง object ของ Dexie ออกนอก adapter |
 | app | ประกอบ instance และส่ง dependency ผ่านพารามิเตอร์ | ห้ามทำ business logic ใน bootstrap |
 
 ตัวอย่าง Save จาก React → savePlan ตรวจข้อมูลและกฎใน core → PlanStore.commit → Dexie transaction → ผลลัพธ์กลับ UI ส่วนการเลื่อน Slider เรียกเฉพาะการคำนวณในหน่วยความจำ กำหนดทิศ import ด้วย ESLint และ package exports ใน W01 ตรวจ core บน Node โดยไม่มี browser globals
 
-เริ่มด้วย port เดียวที่สะท้อนงานจริง มี list, load, readDraft, writeDraft, commit, discardDraft และ deletePlan แบบ async ใช้ข้อมูลธรรมดาและผลลัพธ์ที่จำแนก invalid, conflict, limit, quota และ unavailable ได้ ไม่ expose ตารางหรือ generic CRUD ให้ UI ส่งเวลาและ ID เข้าผ่านขอบเขตแอป ทดสอบสัญญาเดียวกันกับ in-memory fake และ Dexie จริง
+เริ่มด้วย port เดียวที่สะท้อนงานจริง มี list, load, readDraft, writeDraft, commit, discardDraft, deletePlan, deleteUnreadablePlan และ discardUnreadableDraft แบบ async สองคำสั่งหลังลบได้เฉพาะ record ที่ตรวจไม่ผ่าน และ UI ต้องให้ผู้ใช้ยืนยันก่อนเรียก ใช้ข้อมูลธรรมดาและผลลัพธ์ที่จำแนก invalid, conflict, limit, quota และ unavailable ได้ ไม่ expose ตารางหรือ generic CRUD ให้ UI ส่งเวลาและ ID เข้าผ่านขอบเขตแอป ทดสอบสัญญาเดียวกันกับ in-memory fake และ Dexie จริง
 
 หากมีงาน backend ที่อนุมัติภายหลัง จึงเพิ่ม apps/api และตัวเชื่อม HTTP ตาม ADR-004 แยกโมดูลโฆษณาออกจากข้อมูลแผนโดยสิ้นเชิง ไม่สร้าง workspace เปล่าหรือ SDK ล่วงหน้า
 

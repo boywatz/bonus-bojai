@@ -310,5 +310,35 @@ export function planStoreContract(name: string, open: () => Promise<StoreHarness
       expect(kind(await store.readDraft('new'))).toBe('invalid')
       expect((await value(store.list())).unreadable).toEqual(['later'])
     })
+
+    test('a confirmed delete frees the slot held by a damaged plan', async () => {
+      const { store, seedRawPlan, failNextWrite } = await open()
+      await seedRawPlan('later', futurePlan('later'))
+      for (let i = 1; i < MAX_PLANS; i++) await value(store.commit(create('p' + i)))
+      failNextWrite('quota')
+      expect(kind(await store.deleteUnreadablePlan('later'))).toBe('quota')
+      expect((await value(store.list())).unreadable).toEqual(['later'])
+      expect(kind(await store.deleteUnreadablePlan('later'))).toBe('ok')
+      expect((await value(store.list())).unreadable).toEqual([])
+      expect(kind(await store.commit(create('extra')))).toBe('ok')
+      expect(kind(await store.deleteUnreadablePlan('later'))).toBe('ok')
+    })
+
+    test('a confirmed discard reopens a slot held by a damaged draft', async () => {
+      const { store, seedRawDraft } = await open()
+      await seedRawDraft('new', { schemaVersion: 2, slot: 'new' })
+      expect(kind(await store.discardUnreadableDraft('new'))).toBe('ok')
+      expect(kind(await store.writeDraft(newDraft(), null))).toBe('ok')
+    })
+
+    test('readable records cannot be removed as damaged', async () => {
+      const { store } = await open()
+      const saved = await value(store.commit(create('plan-a')))
+      await value(store.writeDraft(planDraft(saved), null))
+      expect(kind(await store.deleteUnreadablePlan('plan-a'))).toBe('conflict')
+      expect(kind(await store.discardUnreadableDraft('plan-a'))).toBe('conflict')
+      expect(await value(store.load('plan-a'))).toEqual(saved)
+      expect(await value(store.readDraft('plan-a'))).not.toBeNull()
+    })
   })
 }

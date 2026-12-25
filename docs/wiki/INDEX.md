@@ -6,7 +6,7 @@
 | --- | --- |
 | MVP ทำอะไรและตรวจรับอย่างไร | [Master](../business/REQUIREMENTS.md) |
 | กฎภาษีมาจากไหนและยังขาดอะไร | [หลักฐานและสมมติฐาน](../business/decisions/BDR-008.md) · [ตัวอย่าง](../business/TAX-CASES.md) |
-| ระบบแบ่งส่วนอย่างไร | [Technical Specification](../technical/DESIGN.md) · [ADR](../technical/decisions/) |
+| ระบบแบ่งส่วนอย่างไร | [Technical Specification](../technical/DESIGN.md) · [ADR](../technical/decisions/) · [CR-001](../changes/CR-001.md) |
 | หน้าตาและสีที่อนุมัติคืออะไร | [Design System](../ux/DESIGN-SYSTEM.md) · [ล็อกสี](../business/decisions/BDR-005.md) |
 | งานถัดไปคืออะไรและเริ่มได้ไหม | [Plan](../PLAN.md) · [W02](../work/W02.md) |
 | อะไรต้องกลับมาตรวจก่อนปล่อย | [Backlog](../../BACKLOGS.md) · [Release](../technical/RELEASE.md) |

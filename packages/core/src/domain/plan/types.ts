@@ -1,93 +1,22 @@
-export const SCHEMA_VERSION = 1
-export const MAX_PLANS = 5
-/** Size guard applied before reading a list. Proposed with W02 and awaiting owner review. */
-export const MAX_EXPENSES = 200
-export const NAME_MAX_CODE_POINTS = 100
+// Types come from the Zod schemas so that code and stored data cannot drift apart.
+import type { z } from 'zod'
+import type * as schema from './schema.js'
 
-export const ICON_IDS = ['home', 'pig', 'plane', 'game', 'cat', 'gift'] as const
-export const DEFAULT_ICON_ID = 'pig'
-export const CATEGORIES = [
-  'home',
-  'travel',
-  'fun',
-  'tax',
-  'savings',
-  'investment',
-  'other',
-] as const
-export const PRIORITIES = ['must', 'should', 'nice'] as const
+export type IconId = (typeof schema.ICON_IDS)[number]
+export type Category = (typeof schema.CATEGORIES)[number]
+export type Priority = (typeof schema.PRIORITIES)[number]
 
-export type IconId = (typeof ICON_IDS)[number]
-export type Category = (typeof CATEGORIES)[number]
-export type Priority = (typeof PRIORITIES)[number]
-
-export type Bonus =
-  | { kind: 'fixed'; amountSatang: number }
-  | { kind: 'months'; hundredths: number; basisSatang?: number }
-
-export type TaxChoice =
-  { kind: 'auto' } | { kind: 'percent'; rateBps: number } | { kind: 'amount'; amountSatang: number }
-
-/** An absent optional field means "not known", which is never the same as zero. */
-export type Income = {
-  netMonthlySatang?: number
-  grossMonthlySatang?: number
-  annualBeforeBonusSatang?: number
-  deductionsSatang?: number
-  bonus: Bonus
-  taxChoice: TaxChoice
-}
-
-export type Expense = {
-  id: string
-  name: string
-  amountSatang: number
-  enabled: boolean
-  iconId?: IconId
-  category?: Category
-  priority?: Priority
-  sliderMaxSatang?: number
-}
-
-export type PlanContent = {
-  id: string
-  name: string
-  payoutMonth: number
-  payoutYearBE: number
-  taxRuleId: string | null
-  includeSalary: boolean
-  income: Income
-  expenses: Expense[]
-}
-
-export type Plan = PlanContent & {
-  schemaVersion: typeof SCHEMA_VERSION
-  revision: number
-  updatedAt: string
-}
-
-export type DraftExpense = Omit<Expense, 'amountSatang'> & { amountSatang?: number }
-export type DraftIncome = Omit<Income, 'bonus'> & { bonus?: Bonus }
-
-/** A plan in progress: required fields may still be missing and names may be empty. */
-export type DraftPlan = Omit<PlanContent, 'payoutMonth' | 'income' | 'expenses'> & {
-  payoutMonth?: number
-  income: DraftIncome
-  expenses: DraftExpense[]
-}
-
-/** 'new' holds the single draft of a plan or copy that has never been saved. */
-export type DraftSlot = 'new' | (string & {})
-
-export type Draft = {
-  schemaVersion: typeof SCHEMA_VERSION
-  draftId: string
-  draftRevision: number
-  slot: DraftSlot
-  baseRevision: number | null
-  updatedAt: string
-  payload: DraftPlan
-}
+export type Income = z.infer<typeof schema.incomeSchema>
+export type DraftIncome = z.infer<typeof schema.draftIncomeSchema>
+export type Bonus = Income['bonus']
+export type TaxChoice = Income['taxChoice']
+export type Expense = z.infer<typeof schema.expenseSchema>
+export type DraftExpense = z.infer<typeof schema.draftExpenseSchema>
+export type PlanContent = z.infer<typeof schema.planContentSchema>
+export type DraftPlan = z.infer<typeof schema.draftPlanSchema>
+export type Plan = z.infer<typeof schema.planSchema>
+export type Draft = z.infer<typeof schema.draftSchema>
+export type DraftSlot = Draft['slot']
 
 export type IssueCode =
   | 'type'

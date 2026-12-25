@@ -1,10 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { expect, test } from 'vitest'
-import {
-  MAX_EXPENSES,
-  bonusGrossSatang,
-  validateDraft,
-  validatePlan,
-} from '../../packages/core/src/index.js'
+import { bonusGrossSatang, validateDraft, validatePlan } from '../../packages/core/src/index.js'
 import { content, futurePlan, newDraft, plan, planDraft } from '../fakes/fixtures.js'
 
 const codes = (input: unknown) => {
@@ -72,14 +68,13 @@ test('rejects markup as an icon or id, bad names and repeated ids', () => {
 test('rejects unsafe numbers, malformed values and oversized lists', () => {
   for (const bad of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '1', null, undefined])
     expect(validatePlan(changed((p) => (loose(p.income)['netMonthlySatang'] = bad))).ok).toBe(false)
-  expect(codes(changed((p) => (p.updatedAt = '2026-02-30T00:00:00.000Z')))).toContain('range')
+  expect(codes(changed((p) => (p.updatedAt = '2026-02-30T00:00:00.000Z')))).toContain('format')
   for (const form of ['25/12/2026', '2026-12-25T08:00:00Z'])
     expect(codes(changed((p) => (p.updatedAt = form)))).toContain('format')
-  const rows = Array.from({ length: MAX_EXPENSES + 1 }, (_, i) => ({
-    ...content().expenses[0]!,
-    id: 'r' + i,
-  }))
-  expect(codes(changed((p) => (p.expenses = rows)))).toEqual(['too-large'])
+  const many = Array.from({ length: 1000 }, (_, n) => ({ ...content().expenses[0]!, id: 'r' + n }))
+  expect(codes(changed((p) => (p.expenses = many)))).toEqual([])
+  const endless = changed((p) => (p.expenses.length = 2 ** 32 - 1))
+  expect(codes(endless)).toEqual(['type'])
   const sparse = changed((p) => (p.expenses.length = 3))
   expect(validatePlan(sparse).ok).toBe(false)
   for (const bad of [null, [], 'plan', 1]) expect(codes(bad)).toEqual(['type'])
@@ -90,6 +85,31 @@ test('rejects a total that overflows', () => {
     for (const row of p.expenses) row.amountSatang = Number.MAX_SAFE_INTEGER
   })
   expect(codes(huge)).toContain('range')
+})
+
+test('rejects symbol keys, nested class instances and values that do not end', () => {
+  expect(codes(changed((p) => Object.assign(p.income, { [Symbol('s')]: 1 })))).toEqual([
+    'unknown-key',
+  ])
+  const inherited = changed((p) => (p.income = Object.create(p.income) as typeof p.income))
+  expect(codes(inherited)).toEqual(['type'])
+  const cycle = changed((p) => (loose(p)['self'] = p))
+  expect(codes(cycle)).toContain('type')
+})
+
+test('validation needs no code generation, as the app CSP requires', () => {
+  const script = "const c = await import('@bonus/core');process.stdout.write(String(c.validatePlan("
+  const output = execFileSync(
+    process.execPath,
+    [
+      '--disallow-code-generation-from-strings',
+      '--input-type=module',
+      '-e',
+      script + JSON.stringify(plan()) + ').ok))',
+    ],
+    { cwd: 'apps/web', encoding: 'utf8' },
+  )
+  expect(output).toBe('true')
 })
 
 test('a future version reads as unsupported', () => {

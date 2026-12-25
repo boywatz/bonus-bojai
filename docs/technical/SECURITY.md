@@ -4,7 +4,7 @@
 
 | ขอบเขต | กฎ | หลักฐานก่อนผ่าน |
 | --- | --- | --- |
-| form / IndexedDB → state | ถือว่าไม่น่าเชื่อถือทั้งหมด จำกัดขนาดก่อน parse ตรวจ strict schema, key แปลก, ID ซ้ำ, range, ยอดสะสม, version และ invariant ก่อนแทนที่ | malformed, future version, oversized, prototype keys, ข้อความ HTML ต้องไม่ทำงานและแผนเดิมปลอดภัย ตรวจเพดานและ ID ทุกแผน |
+| form / IndexedDB → state | ถือว่าไม่น่าเชื่อถือทั้งหมด จำกัดขนาดก่อน parse (ยกเว้นจำนวนรายการในแผน ซึ่งเจ้าของเลือกไม่จำกัดตาม [CR-001](../changes/CR-001.md)) ตรวจ strict schema, key แปลก, ID ซ้ำ, range, ยอดสะสม, version และ invariant ก่อนแทนที่ | malformed, future version, oversized, prototype keys, ข้อความ HTML ต้องไม่ทำงานและแผนเดิมปลอดภัย ตรวจเพดานและ ID ทุกแผน |
 | state → DOM | แสดงข้อความด้วย React escaping ห้าม HTML ดิบ, eval, remote scripts, dynamic URL จาก input | ทดสอบชื่อที่มี markup แสดงเป็นข้อความ ปรับค่าแล้วไม่มี navigation |
 | state → browser / disk | ใช้ Dexie เฉพาะใน apps/web/src/adapters/indexeddb ห้ามเขียนลง URL, logs, cookies, crash report หรือ clipboard อัตโนมัติ แจ้งก่อนเริ่มว่าเก็บ Draft ในเครื่องแม้ยังไม่กด Save ตรวจร่างเหมือนแผน ล้างร่างที่เกี่ยวข้องเมื่อยืนยันทิ้งหรือลบแผน | storage ถูกปฏิเสธ เต็ม เสีย และสองแท็บ ห้ามแสดงว่าบันทึกสำเร็จถ้าเขียนไม่ได้ |
 | browser → host | static assets ภายใน origin เท่านั้น ห้าม API, tracker, analytics, third-party font, session replay หรือส่งแผนไป host แม้ same origin | ใช้ browser ใหม่กับ production build บันทึก request ทุกประเภทและ CSP violations ตรวจ allowlist ของ path คงที่ ไม่มี query/body จากแผน หลังโหลดแล้วทดลองทุก flow รวมกู้ร่าง ย้อนกลับ Save และ Clone ต้องไม่มี request จากการแก้แผน |

@@ -48,4 +48,11 @@ export interface PlanStore {
   discardDraft(ref: DraftRef): Promise<StoreResult<null>>
   /** Removes the plan and its draft together. */
   deletePlan(id: string, expectedRevision: number): Promise<StoreResult<null>>
+  /**
+   * Removes a damaged plan and its draft after the user confirms. A readable plan is a
+   * conflict and stays; use deletePlan for it. A missing record succeeds.
+   */
+  deleteUnreadablePlan(id: string): Promise<StoreResult<null>>
+  /** The same rule for a damaged draft, such as one blocking the 'new' slot. */
+  discardUnreadableDraft(slot: DraftSlot): Promise<StoreResult<null>>
 }
