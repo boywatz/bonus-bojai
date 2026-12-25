@@ -458,6 +458,129 @@ describe.each([
     expect(amountOf((await value(right.store.readDraft(saved.id)))!.payload)).toBe(2)
   })
 
+  test('a revert that cannot read the saved plan keeps the draft it reported', async () => {
+    const { planner, store } = tab(open().store)
+    const saved = await savedPlan(planner)
+    const editor = planner.edit(saved)
+    editor.change(spending(editor, 80_000))
+    await editor.flush()
+    vi.spyOn(store, 'load').mockResolvedValueOnce({ ok: false, error: { kind: 'unavailable' } })
+    expect(kind(await editor.revert())).toBe('unavailable')
+    expect(editor.draftStatus()).toEqual({ kind: 'stored' })
+    expect(amountOf(editor.content())).toBe(80_000)
+    expect(amountOf((await value(store.readDraft(saved.id)))!.payload)).toBe(80_000)
+  })
+
+  test('a failed revert writes the change that was still waiting', async () => {
+    const { planner, timers, store } = tab(open().store)
+    const saved = await savedPlan(planner)
+    const editor = planner.edit(saved)
+    editor.change(spending(editor, 80_000))
+    vi.spyOn(store, 'load').mockResolvedValueOnce({ ok: false, error: { kind: 'unavailable' } })
+    expect(kind(await editor.revert())).toBe('unavailable')
+    expect(timers.delays()).toEqual([DRAFT_DELAY_MS])
+    timers.fire()
+    await settled(editor, 'stored')
+    expect(amountOf((await value(store.readDraft(saved.id)))!.payload)).toBe(80_000)
+  })
+
+  test('reverting a plan deleted elsewhere never claims the work is stored', async () => {
+    const { planner, timers } = tab(open().store)
+    const saved = await savedPlan(planner)
+    const editor = planner.edit(saved)
+    editor.change(spending(editor, 80_000))
+    await editor.flush()
+    await value(planner.deletePlan(saved.id, saved.revision))
+    expect(kind(await editor.revert())).toBe('conflict')
+    expect(editor.draftStatus().kind).toBe('pending')
+    timers.fire()
+    await settled(editor, 'failed')
+    expect(amountOf(editor.content())).toBe(80_000)
+  })
+
+  test('changes made before a revert finishes are dropped with the rest', async () => {
+    const { planner, timers, store } = tab(open().store)
+    const saved = await savedPlan(planner)
+    const editor = planner.edit(saved)
+    const reverting = editor.revert()
+    editor.change(spending(editor, 1))
+    await value(reverting)
+    expect(editor.content().expenses).toEqual(saved.expenses)
+    timers.fire()
+    await editor.flush()
+    expect(await value(store.readDraft(saved.id))).toBeNull()
+  })
+
+  test('a draft read before another tab saved cannot be resumed over that save', async () => {
+    const harness = open()
+    const left = tab(harness.store, 'left')
+    const saved = await savedPlan(left.planner)
+    const editor = left.planner.edit(saved)
+    editor.change(spending(editor, 1))
+    await editor.flush()
+    const right = tab(harness.openPeer(), 'right')
+    const stale = (await value(right.planner.open(saved.id)))!.draft!
+    editor.change(spending(editor, 2))
+    await value(editor.save())
+    expect(kind(await right.planner.resume(stale))).toBe('conflict')
+  })
+
+  test('the status stays pending while newer changes wait behind a write', async () => {
+    const { planner, store } = tab(open().store)
+    const editor = await value(planner.create(2570))
+    const write = store.writeDraft.bind(store)
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const spy = vi.spyOn(store, 'writeDraft').mockImplementationOnce(async (draft, expected) => {
+      await gate
+      return write(draft, expected)
+    })
+    editor.change(filled(editor, { name: 'หนึ่ง' }))
+    const flushing = editor.flush()
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+    editor.change(filled(editor, { name: 'สอง' }))
+    release()
+    await flushing
+    expect(editor.draftStatus()).toEqual({ kind: 'pending' })
+  })
+
+  test('saving a plan leaves a damaged draft and the saved version alone', async () => {
+    const harness = open()
+    const { planner, store } = tab(harness.store)
+    const saved = await savedPlan(planner)
+    await harness.seedRawDraft(saved.id, { schemaVersion: 2, slot: saved.id })
+    expect(kind(await planner.edit(saved).save())).toBe('invalid')
+    expect(await value(store.load(saved.id))).toEqual(saved)
+    expect(kind(await store.readDraft(saved.id))).toBe('invalid')
+  })
+
+  test('close lets a write or save that was already asked for finish', async () => {
+    const { planner, store } = tab(open().store)
+    const editor = await value(planner.create(2570))
+    editor.change(filled(editor, { name: 'ก่อนปิด' }))
+    const flushing = editor.flush()
+    editor.close()
+    expect(kind(await flushing)).toBe('ok')
+    expect((await value(store.readDraft('new')))?.payload.name).toBe('ก่อนปิด')
+    expect(kind(await editor.flush())).toBe('conflict')
+
+    const next = await value(tab(open().store).planner.create(2570))
+    next.change(filled(next))
+    const saving = next.save()
+    next.close()
+    expect(kind(await saving)).toBe('ok')
+  })
+
+  test('a save asked for behind the discard of a new plan does not bring it back', async () => {
+    const { planner } = tab(open().store)
+    const editor = await value(planner.create(2570))
+    editor.change(filled(editor))
+    await editor.flush()
+    const [reverted, saved] = await Promise.all([editor.revert(), editor.save()])
+    expect([kind(reverted), kind(saved)]).toEqual(['ok', 'conflict'])
+    expect((await value(planner.list())).used).toBe(0)
+  })
+
   test('close drops the waiting write', async () => {
     const { planner, timers, store } = tab(open().store)
     const editor = await value(planner.create(2570))

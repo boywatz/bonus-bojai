@@ -34,9 +34,15 @@ export type PlanEditor = {
   flush(): Promise<StoreResult<null>>
   /** Confirms the working copy as the saved version. */
   save(): Promise<StoreResult<Plan>>
-  /** Drops unsaved changes. A saved plan goes back to it; a new one is closed. */
+  /**
+   * Drops unsaved changes. A saved plan goes back to it; a new one is closed. Changes made
+   * before this resolves are dropped too, and everything is kept if it fails.
+   */
   revert(): Promise<StoreResult<null>>
-  /** Stops all writing. Call flush first to keep what is waiting. */
+  /**
+   * Stops accepting requests. Writes and saves already asked for still finish. A change
+   * still waiting for its timer is dropped, so call flush first to keep it.
+   */
   close(): void
 }
 
@@ -76,7 +82,10 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
   let written = 0
   let cancelTimer: (() => void) | null = null
   let saving: Promise<StoreResult<Plan>> | null = null
+  /** No new requests are taken. */
   let closed = false
+  /** The new plan was thrown away, so nothing queued may bring it back. */
+  let discarded = false
   let queue: Promise<unknown> = Promise.resolve()
   const listeners = new Set<(status: DraftStatus) => void>()
 
@@ -106,8 +115,9 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
   }
 
   function write(): Promise<StoreResult<null>> {
+    if (closed) return Promise.resolve(conflict)
     return inTurn(async () => {
-      if (closed || edits === written) return ok
+      if (discarded || edits === written) return ok
       const version = edits
       const next = {
         draftId: stored?.draftId ?? newId(),
@@ -134,7 +144,7 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
 
   /** `pressed` and `version` are the working copy as it was when Save was pressed. */
   async function commit(pressed: DraftPlan, version: number): Promise<StoreResult<Plan>> {
-    if (closed) return conflict
+    if (discarded) return conflict
     const result = await store.commit({
       // The store validates the whole plan and reports what is still missing.
       plan: pressed as PlanContent,
@@ -162,18 +172,27 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
   }
 
   async function discard(): Promise<StoreResult<null>> {
+    // Read before removing anything: a failure here must leave the draft where it is.
+    let latest: Plan | null = null
+    if (saved) {
+      const loaded = await store.load(saved.id)
+      if (!loaded.ok) return loaded
+      if (!loaded.value) {
+        // Deleted elsewhere, with its draft: what is held here is no longer on disk.
+        edits++
+        return conflict
+      }
+      latest = loaded.value
+    }
     if (stored) {
       const removed = await store.discardDraft({ slot: slot(), ...stored })
       if (!removed.ok) return removed
       stored = null
     }
-    if (saved) {
-      const latest = await store.load(saved.id)
-      if (!latest.ok) return latest
-      if (!latest.value) return conflict
-      saved = latest.value
-      content = draftPlanOf(latest.value)
-    } else closed = true
+    if (latest) {
+      saved = latest
+      content = draftPlanOf(latest)
+    } else discarded = closed = true
     written = edits
     report({ kind: 'idle' })
     return ok
@@ -204,6 +223,7 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
     },
     save() {
       if (saving) return saving
+      if (closed) return Promise.resolve(conflict)
       stopTimer()
       const pressed = content
       const version = edits

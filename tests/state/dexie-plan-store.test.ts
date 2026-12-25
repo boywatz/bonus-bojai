@@ -103,6 +103,14 @@ describe('Dexie structure and failures', () => {
     expect(await shape(factory)).toEqual({ version: 20, stores: ['drafts', 'plans'] })
   })
 
+  test('connects again after the database is removed from outside', async () => {
+    const factory = new IDBFactory()
+    const store = open(factory)
+    await store.commit(create('plan-a'))
+    await new Promise((resolve) => (factory.deleteDatabase(DB_NAME).onsuccess = resolve))
+    expect(await store.list()).toEqual({ ok: true, value: { plans: [], unreadable: [] } })
+  })
+
   test('denied storage reports unavailable for every operation', async () => {
     const denied = {
       open() {
