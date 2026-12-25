@@ -206,6 +206,9 @@ describe('sliderEndSatang', () => {
   it('CR-002 SL6 holds the range while dragging and grows when typing past it', () => {
     expect(end({ startingSatang: null, heldEndSatang: baht(135_000) })).toBe(baht(135_000))
     expect(end({ amountSatang: baht(200_000), heldEndSatang: baht(135_000) })).toBe(baht(200_000))
+    // Dragging back down keeps the held range with a known budget and with a ceiling.
+    expect(end({ heldEndSatang: baht(200_000) })).toBe(baht(200_000))
+    expect(end({ sliderMaxSatang: baht(20_000), heldEndSatang: baht(30_000) })).toBe(baht(30_000))
   })
 
   it('CR-002 narrows when recomputed for a smaller budget without the held end', () => {
