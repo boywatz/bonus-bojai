@@ -86,6 +86,8 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
   let closed = false
   /** The new plan was thrown away, so nothing queued may bring it back. */
   let discarded = false
+  /** Counts successful reverts, so a Save pressed before one saves nothing. */
+  let reverts = 0
   let queue: Promise<unknown> = Promise.resolve()
   const listeners = new Set<(status: DraftStatus) => void>()
 
@@ -115,36 +117,48 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
   }
 
   function write(): Promise<StoreResult<null>> {
-    if (closed) return Promise.resolve(conflict)
-    return inTurn(async () => {
-      if (discarded || edits === written) return ok
-      const version = edits
-      const next = {
-        draftId: stored?.draftId ?? newId(),
-        draftRevision: (stored?.draftRevision ?? 0) + 1,
-      }
-      const draft: Draft = {
-        schemaVersion: SCHEMA_VERSION,
-        ...next,
-        slot: slot(),
-        baseRevision: saved?.revision ?? null,
-        updatedAt: now(),
-        payload: content,
-      }
-      // Expecting the version this editor wrote last means another tab's write is never replaced.
-      const result = await store.writeDraft(draft, stored)
-      if (result.ok) {
-        stored = next
-        written = version
-        report({ kind: edits === version ? 'stored' : 'pending' })
-      } else report({ kind: 'failed', error: result.error })
-      return result
-    })
+    return closed ? Promise.resolve(conflict) : inTurn(writeDraft)
+  }
+  /** After a failed save or revert: what is not on disk goes back in line to be written. */
+  function keepWork() {
+    if (edits === written) return
+    // A closed editor takes no timer, so it writes straight after the request that failed.
+    if (closed) void inTurn(writeDraft)
+    else waitToWrite()
+  }
+  async function writeDraft(): Promise<StoreResult<null>> {
+    if (discarded || edits === written) return ok
+    const version = edits
+    const next = {
+      draftId: stored?.draftId ?? newId(),
+      draftRevision: (stored?.draftRevision ?? 0) + 1,
+    }
+    const draft: Draft = {
+      schemaVersion: SCHEMA_VERSION,
+      ...next,
+      slot: slot(),
+      baseRevision: saved?.revision ?? null,
+      updatedAt: now(),
+      payload: content,
+    }
+    // Expecting the version this editor wrote last means another tab's write is never replaced.
+    const result = await store.writeDraft(draft, stored)
+    if (result.ok) {
+      stored = next
+      written = version
+      report({ kind: edits === version ? 'stored' : 'pending' })
+    } else report({ kind: 'failed', error: result.error })
+    return result
   }
 
   /** `pressed` and `version` are the working copy as it was when Save was pressed. */
-  async function commit(pressed: DraftPlan, version: number): Promise<StoreResult<Plan>> {
-    if (discarded) return conflict
+  async function commit(
+    pressed: DraftPlan,
+    version: number,
+    reverted: number,
+  ): Promise<StoreResult<Plan>> {
+    // A revert ran in between, so what was pressed has been thrown away.
+    if (reverted !== reverts) return conflict
     const result = await store.commit({
       // The store validates the whole plan and reports what is still missing.
       plan: pressed as PlanContent,
@@ -154,7 +168,7 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
     })
     if (!result.ok) {
       // The timer was cancelled for the save, so keep the work as a draft again.
-      if (edits !== written) waitToWrite()
+      keepWork()
       return result
     }
     saved = result.value
@@ -194,6 +208,7 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
       content = draftPlanOf(latest)
     } else discarded = closed = true
     written = edits
+    reverts++
     report({ kind: 'idle' })
     return ok
   }
@@ -227,7 +242,8 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
       stopTimer()
       const pressed = content
       const version = edits
-      const job = inTurn(() => commit(pressed, version))
+      const reverted = reverts
+      const job = inTurn(() => commit(pressed, version, reverted))
       saving = job
       const release = () => void (saving = null)
       job.then(release, release)
@@ -237,7 +253,7 @@ export function createPlanEditor(deps: PlannerDeps, start: Start): PlanEditor {
       stopTimer()
       return inTurn(async () => {
         const result = await discard()
-        if (!result.ok && edits !== written) waitToWrite()
+        if (!result.ok) keepWork()
         return result
       })
     },

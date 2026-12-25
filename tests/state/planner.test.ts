@@ -397,13 +397,15 @@ describe.each([
     const saved = await savedPlan(planner)
     await harness.seedRawDraft(saved.id, { schemaVersion: 2, slot: saved.id })
     const opened = await value(planner.open(saved.id))
-    expect(opened).toEqual({ plan: saved, draft: null, draftUnreadable: true })
+    expect(opened).toEqual({ plan: saved, draft: null, draftUnreadable: 'newer-version' })
     await value(planner.discardUnreadableDraft(saved.id))
     expect(await value(planner.open(saved.id))).toEqual({
       plan: saved,
       draft: null,
-      draftUnreadable: false,
+      draftUnreadable: null,
     })
+    await harness.seedRawDraft(saved.id, { schemaVersion: 1, slot: saved.id })
+    expect((await value(planner.open(saved.id)))!.draftUnreadable).toBe('damaged')
   })
 
   test('without storage a plan can still be worked on in memory', async () => {
@@ -580,6 +582,48 @@ describe.each([
     expect([kind(reverted), kind(saved)]).toEqual(['ok', 'conflict'])
     expect((await value(planner.list())).used).toBe(0)
   })
+
+  test.each([true, false])(
+    'Save pressed during a revert saves nothing (another tab saved: %s)',
+    async (otherSaved) => {
+      const harness = open()
+      const left = tab(harness.store, 'left')
+      const saved = await savedPlan(left.planner)
+      const editor = left.planner.edit(saved)
+      editor.change(spending(editor, 1))
+      let latest = saved
+      if (otherSaved) {
+        const right = tab(harness.openPeer(), 'right')
+        const other = right.planner.edit(saved)
+        other.change(spending(other, 2))
+        latest = await value(other.save())
+      }
+      const [reverted, pressed] = await Promise.all([editor.revert(), editor.save()])
+      expect([kind(reverted), kind(pressed)]).toEqual(['ok', 'conflict'])
+      expect(await value(left.store.load(saved.id))).toEqual(latest)
+      expect(editor.content().expenses).toEqual(latest.expenses)
+      expect(kind(await editor.save())).toBe('ok')
+    },
+  )
+
+  test.each(['save', 'revert'] as const)(
+    'closing before a failing %s settles still keeps the work as a draft',
+    async (action) => {
+      const { planner, store } = tab(open().store)
+      const saved = await savedPlan(planner)
+      const editor = planner.edit(saved)
+      editor.change(spending(editor, 80_000))
+      const down = { ok: false, error: { kind: 'unavailable' } } as const
+      if (action === 'save') vi.spyOn(store, 'commit').mockResolvedValueOnce(down)
+      else vi.spyOn(store, 'load').mockResolvedValueOnce(down)
+      const running = editor[action]()
+      editor.close()
+      expect(kind(await running)).toBe('unavailable')
+      await vi.waitFor(async () =>
+        expect(amountOf((await value(store.readDraft(saved.id)))!.payload)).toBe(80_000),
+      )
+    },
+  )
 
   test('close drops the waiting write', async () => {
     const { planner, timers, store } = tab(open().store)

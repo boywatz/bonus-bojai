@@ -16,14 +16,23 @@ export type OpenedPlan = {
   plan: Plan
   /** Unsaved work from before, to resume or to discard. */
   draft: Draft | null
-  /** A damaged draft is in the way. The plan still opens; discard the draft to clear it. */
-  draftUnreadable: boolean
+  /**
+   * A draft that cannot be read is in the way. The plan still opens. A draft from a newer
+   * version is not damaged, so say so before offering to discard it.
+   */
+  draftUnreadable: 'damaged' | 'newer-version' | null
 }
 export type StartResult =
   | { ok: true; value: PlanEditor }
   | { ok: false; error: StoreError | { kind: 'draft-exists'; draft: Draft } }
 
 export type Planner = ReturnType<typeof createPlanner>
+
+function unreadable(draft: StoreResult<Draft | null>): OpenedPlan['draftUnreadable'] {
+  if (draft.ok || draft.error.kind !== 'invalid') return null
+  const newer = draft.error.issues.some((issue) => issue.code === 'unsupported-version')
+  return newer ? 'newer-version' : 'damaged'
+}
 
 export function createPlanner(deps: PlannerDeps) {
   const { store, newId } = deps
@@ -62,7 +71,7 @@ export function createPlanner(deps: PlannerDeps) {
       return done({
         plan: plan.value,
         draft: draft.ok ? draft.value : null,
-        draftUnreadable: !draft.ok,
+        draftUnreadable: unreadable(draft),
       })
     },
 
