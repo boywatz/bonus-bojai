@@ -54,17 +54,27 @@ export const budgetShareBps = (partSatang: number, startingSatang: number) =>
 
 const MIN_AUTO_SLIDER_END_SATANG = 100
 
+export type SliderEndInput = {
+  amountSatang: number
+  /** From calculateBudget. Null when it could not be worked out. */
+  startingSatang: number | null
+  sliderMaxSatang?: number
+  heldEndSatang?: number
+}
+
 /**
- * Upper end of an expense slider, which starts at zero. Call without heldEndSatang when the
- * form opens, then pass the previous result back so the range does not shrink while dragging.
+ * Upper end of an expense slider, which starts at zero (CR-002). Without a ceiling it runs to
+ * the starting budget. Pass the previous result as heldEndSatang so the range does not shrink
+ * while dragging, and leave it out when the budget or the ceiling changes.
  * The amount itself is never clipped. Null when an input is unusable.
  */
-export function sliderEndSatang(
-  amountSatang: number,
-  sliderMaxSatang?: number,
-  heldEndSatang?: number,
-): number | null {
-  const values = [amountSatang, sliderMaxSatang ?? MIN_AUTO_SLIDER_END_SATANG, heldEndSatang ?? 0]
+export function sliderEndSatang(input: SliderEndInput): number | null {
+  if (!isRecord(input)) return null
+  const { amountSatang, startingSatang, sliderMaxSatang, heldEndSatang } = input
+  if (startingSatang !== null && !isSafeAmount(startingSatang)) return null
+  const baseSatang =
+    sliderMaxSatang ?? Math.max(startingSatang ?? amountSatang, MIN_AUTO_SLIDER_END_SATANG)
+  const values = [amountSatang, baseSatang, heldEndSatang ?? 0]
   return values.every(isSafeAmount) ? Math.max(...values) : null
 }
 

@@ -176,25 +176,50 @@ describe('budgetShareBps', () => {
 })
 
 describe('sliderEndSatang', () => {
-  it('uses the larger of amount and ceiling', () => {
-    expect(sliderEndSatang(baht(500), baht(300))).toBe(baht(500))
-    expect(sliderEndSatang(baht(500), baht(900))).toBe(baht(900))
+  type Input = Parameters<typeof sliderEndSatang>[0]
+  const end = (over: Partial<Input> = {}) =>
+    sliderEndSatang({ amountSatang: baht(5_000), startingSatang: baht(135_000), ...over })
+
+  it('CR-002 SL1 runs to the starting budget without a ceiling', () => {
+    expect(end()).toBe(baht(135_000))
   })
 
-  it('derives an automatic end of at least one baht', () => {
-    expect(sliderEndSatang(0)).toBe(100)
-    expect(sliderEndSatang(baht(500))).toBe(baht(500))
+  it('CR-002 SL2 keeps at least one baht when the budget is zero', () => {
+    expect(end({ amountSatang: 0, startingSatang: 0 })).toBe(100)
   })
 
-  it('holds the range while dragging and grows when typing past it', () => {
-    expect(sliderEndSatang(0, undefined, baht(500))).toBe(baht(500))
-    expect(sliderEndSatang(baht(800), undefined, baht(500))).toBe(baht(800))
-    expect(sliderEndSatang(baht(100), baht(300), baht(800))).toBe(baht(800))
+  it('CR-002 SL3 never clips an amount above the budget', () => {
+    expect(end({ amountSatang: baht(200_000) })).toBe(baht(200_000))
   })
 
-  it('returns null for unusable input', () => {
-    expect(sliderEndSatang(-1)).toBeNull()
-    expect(sliderEndSatang(1, 1.5)).toBeNull()
-    expect(sliderEndSatang(1, undefined, NaN)).toBeNull()
+  it('CR-002 SL4 prefers the ceiling over the budget, in both directions', () => {
+    expect(end({ sliderMaxSatang: baht(20_000) })).toBe(baht(20_000))
+    expect(end({ sliderMaxSatang: baht(500_000) })).toBe(baht(500_000))
+    expect(end({ sliderMaxSatang: baht(1_000) })).toBe(baht(5_000))
+  })
+
+  it('CR-002 SL5 falls back to the amount when the budget is unknown', () => {
+    expect(end({ startingSatang: null })).toBe(baht(5_000))
+    expect(end({ amountSatang: 0, startingSatang: null })).toBe(100)
+  })
+
+  it('CR-002 SL6 holds the range while dragging and grows when typing past it', () => {
+    expect(end({ startingSatang: null, heldEndSatang: baht(135_000) })).toBe(baht(135_000))
+    expect(end({ amountSatang: baht(200_000), heldEndSatang: baht(135_000) })).toBe(baht(200_000))
+  })
+
+  it('CR-002 narrows when recomputed for a smaller budget without the held end', () => {
+    expect(end({ startingSatang: baht(90_000) })).toBe(baht(90_000))
+  })
+
+  it('CR-002 SL7 returns null for unusable input', () => {
+    for (const startingSatang of [-1, 1.5, NaN, undefined as unknown as number]) {
+      expect(end({ startingSatang })).toBeNull()
+      expect(end({ startingSatang, sliderMaxSatang: baht(20_000) })).toBeNull()
+    }
+    expect(end({ amountSatang: -1 })).toBeNull()
+    expect(end({ sliderMaxSatang: 1.5 })).toBeNull()
+    expect(end({ heldEndSatang: NaN })).toBeNull()
+    expect(sliderEndSatang(undefined as unknown as Input)).toBeNull()
   })
 })
