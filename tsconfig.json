@@ -5,6 +5,8 @@
     "apps/web/src",
     "apps/web/vite.config.ts",
     "tests/smoke/**/*.ts",
+    "tests/contracts/**/*.ts",
+    "tests/fakes/**/*.ts",
     "e2e/smoke/**/*.ts",
     "*.config.ts"
   ],
