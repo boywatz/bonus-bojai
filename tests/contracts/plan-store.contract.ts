@@ -118,6 +118,25 @@ export function planStoreContract(name: string, open: () => Promise<StoreHarness
       expect(results.map(kind).sort()).toEqual(['conflict', 'ok'])
     })
 
+    test('two tabs starting a draft in an empty slot keep only one', async () => {
+      const { store, openPeer } = await open()
+      const results = await Promise.all([
+        store.writeDraft(newDraft('left'), null),
+        openPeer().writeDraft(newDraft('right'), null),
+      ])
+      expect(results.map(kind).sort()).toEqual(['conflict', 'ok'])
+    })
+
+    test('a delete racing an update applies only one of them', async () => {
+      const { store, openPeer } = await open()
+      await value(store.commit(create('plan-a')))
+      const results = await Promise.all([
+        openPeer().commit(create('plan-a', { expectedRevision: 1 })),
+        store.deletePlan('plan-a', 1),
+      ])
+      expect(results.map(kind).sort()).toEqual(['conflict', 'ok'])
+    })
+
     test('AC15 AC21 every field of a plan and a draft survives a round trip', async () => {
       const { store, openPeer } = await open()
       const full = content('plan-a')
