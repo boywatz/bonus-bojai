@@ -57,9 +57,10 @@ const boundaries = {
       }
       const path = id.startsWith('.') ? relative(root, resolve(dirname(context.filename), id)) : id
       if (core) {
-        if (!id.startsWith('.') || !path.startsWith('packages/core/src/'))
-          reject(node, 'Core can only import its own source')
-        if (domain && !path.startsWith('packages/core/src/domain/'))
+        // Zod defines the stored schemas and is the only package core may use (ADR-009).
+        if (id !== 'zod' && (!id.startsWith('.') || !path.startsWith('packages/core/src/')))
+          reject(node, 'Core can only import its own source and zod')
+        if (domain && id !== 'zod' && !path.startsWith('packages/core/src/domain/'))
           reject(node, 'Domain cannot depend on application')
       } else {
         if (id.startsWith('@bonus/core/') || path.startsWith('packages/'))
