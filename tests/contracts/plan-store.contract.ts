@@ -1,7 +1,7 @@
 // The behaviour every PlanStore must share. W05 runs this against the Dexie adapter.
 import { describe, expect, test } from 'vitest'
 import { MAX_PLANS, type CommitCommand, type PlanStore } from '../../packages/core/src/index.js'
-import { NOW, content, futurePlan, newDraft, planDraft } from '../fakes/fixtures.js'
+import { NOW, content, futurePlan, newDraft, plan, planDraft } from '../fakes/fixtures.js'
 
 export type StoreHarness = {
   store: PlanStore
@@ -322,6 +322,25 @@ export function planStoreContract(name: string, open: () => Promise<StoreHarness
       expect((await value(store.list())).unreadable).toEqual([])
       expect(kind(await store.commit(create('extra')))).toBe('ok')
       expect(kind(await store.deleteUnreadablePlan('later'))).toBe('ok')
+    })
+
+    test('removing a damaged plan removes its draft too', async () => {
+      const { store, seedRawPlan, seedRawDraft } = await open()
+      await seedRawPlan('later', futurePlan('later'))
+      await seedRawDraft('later', planDraft(plan('later')))
+      await value(store.deleteUnreadablePlan('later'))
+      expect(await value(store.readDraft('later'))).toBeNull()
+    })
+
+    test('a late discard never removes a draft another tab has just written', async () => {
+      const { store, openPeer, seedRawDraft } = await open()
+      await seedRawDraft('new', { schemaVersion: 2, slot: 'new' })
+      const peer = openPeer()
+      await Promise.all([
+        store.discardUnreadableDraft('new'),
+        peer.discardUnreadableDraft('new').then(() => peer.writeDraft(newDraft(), null)),
+      ])
+      expect(await value(store.readDraft('new'))).toEqual(newDraft())
     })
 
     test('a confirmed discard reopens a slot held by a damaged draft', async () => {

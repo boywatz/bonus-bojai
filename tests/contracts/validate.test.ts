@@ -97,19 +97,28 @@ test('rejects symbol keys, nested class instances and values that do not end', (
   expect(codes(cycle)).toContain('type')
 })
 
+test('a hugely damaged record is reported instead of thrown', () => {
+  for (const size of [10_000, 30_000, 200_000]) {
+    const damaged = { ...plan(), expenses: Array.from({ length: size }, () => ({})) }
+    expect(validatePlan(damaged).ok).toBe(false)
+  }
+})
+
 test('validation needs no code generation, as the app CSP requires', () => {
-  const script = "const c = await import('@bonus/core');process.stdout.write(String(c.validatePlan("
-  const output = execFileSync(
-    process.execPath,
-    [
-      '--disallow-code-generation-from-strings',
-      '--input-type=module',
-      '-e',
-      script + JSON.stringify(plan()) + ').ok))',
-    ],
-    { cwd: 'apps/web', encoding: 'utf8' },
-  )
-  expect(output).toBe('true')
+  // Zod hides a blocked probe, so watch for any attempt to build code.
+  const script = `
+    let built = false
+    const watch = () => ((built = true), () => {})
+    globalThis.Function = new Proxy(Function, { construct: watch, apply: watch })
+    const core = await import('@bonus/core')
+    const { ok } = core.validatePlan(${JSON.stringify(plan())})
+    process.stdout.write(JSON.stringify({ ok, built }))
+  `
+  const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: 'apps/web',
+    encoding: 'utf8',
+  })
+  expect(JSON.parse(output)).toEqual({ ok: true, built: false })
 })
 
 test('a future version reads as unsupported', () => {

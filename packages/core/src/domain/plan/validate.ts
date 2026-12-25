@@ -56,7 +56,7 @@ function translate(input: unknown, error: z.ZodError): Issue[] {
   })
 }
 
-function parse<T>(schema: z.ZodType<T>, input: unknown): Validation<T> {
+function inspect<T>(schema: z.ZodType<T>, input: unknown): Validation<T> {
   const issues: Issue[] = []
   screen(input, '$', issues)
   if (issues.length) return { ok: false, issues }
@@ -91,6 +91,15 @@ function invariants(plan: Plan): Issue[] {
   if (!amounts.every(isSafeAmount) || sumAmounts(amounts) === null)
     fail(issues, '$.expenses', 'range')
   return issues
+}
+
+/** Every read must report a bad record. A hugely damaged one can exhaust the call stack. */
+function parse<T>(schema: z.ZodType<T>, input: unknown): Validation<T> {
+  try {
+    return inspect(schema, input)
+  } catch {
+    return { ok: false, issues: [{ path: '$', code: 'too-large' }] }
+  }
 }
 
 export function validatePlan(input: unknown): Validation<Plan> {
