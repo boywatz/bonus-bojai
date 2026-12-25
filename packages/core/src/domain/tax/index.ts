@@ -1,5 +1,9 @@
-// Signatures reserved by W02. W03 adds its functions in this folder.
+// Contract types reserved by W02. W03 implements them in this folder.
 import type { Income } from '../plan/types.js'
+
+export { estimateIncome } from './estimate.js'
+export { annualTaxSatang, progressiveTaxSatang, taxableSatang } from './progressive.js'
+export { TAX_RULES, findTaxRule, type TaxBracket, type TaxRule } from './rules.js'
 
 export type AmountSource = 'entered' | 'derived' | 'estimated' | 'from-gross' | 'from-net'
 export type MissingReason =
