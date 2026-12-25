@@ -141,6 +141,8 @@ export function memoryStore(): StoreHarness {
 
   return {
     store,
+    // Every operation reads the shared maps, so another tab sees the same object.
+    openPeer: () => store,
     async seedRawPlan(id, record) {
       plans.set(id, structuredClone(record))
     },

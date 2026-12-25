@@ -88,7 +88,7 @@ const id: Check = (value, path, issues) =>
     : fail(issues, path, 'format')
 
 const text =
-  (min: number): Check =>
+  (min: number, keepSpaces: boolean): Check =>
   (value, path, issues) => {
     if (typeof value !== 'string') return fail(issues, path, 'type')
     // Reject oversized input before walking its code points.
@@ -96,13 +96,15 @@ const text =
     if (/\p{Cc}/u.test(value)) return fail(issues, path, 'format')
     const trimmed = value.trim()
     const length = Array.from(trimmed).length
-    return length >= min && length <= NAME_MAX_CODE_POINTS ? trimmed : fail(issues, path, 'range')
+    if (length < min || length > NAME_MAX_CODE_POINTS) return fail(issues, path, 'range')
+    // A draft restores exactly what was typed.
+    return keepSpaces ? value : trimmed
   }
 
 const timestamp: Check = (value, path, issues) => {
   const match =
     typeof value === 'string'
-      ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?Z$/.exec(value)
+      ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.\d{3}Z$/.exec(value)
       : null
   if (!match) return fail(issues, path, 'format')
   const [year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0] = match
@@ -140,7 +142,7 @@ function content(draft: boolean): Record<string, Field> {
   const needed = draft ? optional : required
   const expense = object({
     id: required(id),
-    name: required(text(draft ? 0 : 1)),
+    name: required(text(draft ? 0 : 1, draft)),
     amountSatang: needed(amount),
     enabled: required(boolean),
     iconId: optional(oneOf(ICON_IDS)),
@@ -165,7 +167,7 @@ function content(draft: boolean): Record<string, Field> {
   }
   return {
     id: required(id),
-    name: required(text(draft ? 0 : 1)),
+    name: required(text(draft ? 0 : 1, draft)),
     payoutMonth: needed(integer(1, 12)),
     payoutYearBE: required(integer(2500, 2699)),
     taxRuleId: required(nullable(id)),
@@ -212,6 +214,13 @@ function invariants(plan: Plan): Issue[] {
   const net = income.netMonthlySatang
   if (plan.includeSalary && net === undefined && income.grossMonthlySatang === undefined)
     fail(issues, '$.includeSalary', 'invariant')
+  const hasIncomeBase = [
+    income.annualBeforeBonusSatang,
+    income.grossMonthlySatang,
+    income.netMonthlySatang,
+  ].some((base) => base !== undefined)
+  if (income.taxChoice.kind === 'auto' && !hasIncomeBase)
+    fail(issues, '$.income.taxChoice', 'invariant')
   const estimatesSalary = plan.includeSalary && net === undefined
   if ((income.taxChoice.kind === 'auto' || estimatesSalary) && plan.taxRuleId === null)
     fail(issues, '$.taxRuleId', 'invariant')

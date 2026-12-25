@@ -5,8 +5,14 @@ import { NOW, content, futurePlan, newDraft, planDraft } from '../fakes/fixtures
 
 export type StoreHarness = {
   store: PlanStore
+  /** A second, independent connection to the same data, like another browser tab. */
+  openPeer(): PlanStore
   seedRawPlan(id: string, record: unknown): Promise<void>
   seedRawDraft(slot: string, record: unknown): Promise<void>
+  /**
+   * Fails the next write operation. A persistent adapter must fail after its first
+   * record change inside the operation, so that a partial write would be visible.
+   */
   failNextWrite(kind: 'quota' | 'unavailable'): void
 }
 
@@ -78,14 +84,81 @@ export function planStoreContract(name: string, open: () => Promise<StoreHarness
     })
 
     test('AC22 two saves racing for the last slot create one plan', async () => {
-      const { store } = await open()
+      const { store, openPeer } = await open()
       for (let i = 1; i < MAX_PLANS; i++) await value(store.commit(create('p' + i)))
       const results = await Promise.all([
         store.commit(create('left')),
-        store.commit(create('right')),
+        openPeer().commit(create('right')),
       ])
       expect(results.map(kind).sort()).toEqual(['limit', 'ok'])
       expect((await value(store.list())).plans).toHaveLength(MAX_PLANS)
+    })
+
+    test('two tabs updating one revision keep only one change', async () => {
+      const { store, openPeer } = await open()
+      await value(store.commit(create('plan-a')))
+      const update = (name: string) =>
+        create('plan-a', { expectedRevision: 1, plan: { ...content('plan-a'), name } })
+      const results = await Promise.all([
+        store.commit(update('left')),
+        openPeer().commit(update('right')),
+      ])
+      expect(results.map(kind).sort()).toEqual(['conflict', 'ok'])
+      expect((await value(store.load('plan-a')))?.revision).toBe(2)
+    })
+
+    test('two tabs writing one draft version keep only one write', async () => {
+      const { store, openPeer } = await open()
+      await value(store.writeDraft(newDraft(), null))
+      const first = { draftId: 'draft-a', draftRevision: 1 }
+      const results = await Promise.all([
+        store.writeDraft(newDraft('draft-a', 2), first),
+        openPeer().writeDraft(newDraft('draft-a', 2), first),
+      ])
+      expect(results.map(kind).sort()).toEqual(['conflict', 'ok'])
+    })
+
+    test('AC15 AC21 every field of a plan and a draft survives a round trip', async () => {
+      const { store, openPeer } = await open()
+      const full = content('plan-a')
+      full.includeSalary = true
+      full.income = {
+        netMonthlySatang: 0,
+        grossMonthlySatang: 1,
+        annualBeforeBonusSatang: 2,
+        deductionsSatang: 3,
+        bonus: { kind: 'months', hundredths: 125, basisSatang: 4 },
+        taxChoice: { kind: 'percent', rateBps: 5 },
+      }
+      Object.assign(full.expenses[0] ?? {}, {
+        category: 'travel',
+        priority: 'must',
+        sliderMaxSatang: 6,
+      })
+      await value(store.commit(create('plan-a', { plan: full })))
+      expect(await value(openPeer().load('plan-a'))).toEqual({
+        ...full,
+        schemaVersion: 1,
+        revision: 1,
+        updatedAt: NOW,
+      })
+      await value(store.writeDraft(newDraft(), null))
+      expect(await value(openPeer().readDraft('new'))).toEqual(newDraft())
+    })
+
+    test('plans are listed newest first', async () => {
+      const { store } = await open()
+      for (const [id, updatedAt] of [
+        ['middle', '2026-12-25T08:00:00.500Z'],
+        ['oldest', '2026-12-25T08:00:00.000Z'],
+        ['newest', '2026-12-26T08:00:00.000Z'],
+      ] as const)
+        await value(store.commit(create(id, { updatedAt })))
+      expect((await value(store.list())).plans.map((p) => p.id)).toEqual([
+        'newest',
+        'middle',
+        'oldest',
+      ])
     })
 
     test('AC15 AC16 a draft takes no plan slot and is removed by its own save', async () => {
@@ -191,10 +264,23 @@ export function planStoreContract(name: string, open: () => Promise<StoreHarness
       },
     )
 
+    test.each(['quota', 'unavailable'] as const)(
+      'a %s failure leaves a plan and draft being removed',
+      async (failure) => {
+        const { store, failNextWrite } = await open()
+        const saved = await value(store.commit(create('plan-a')))
+        await value(store.writeDraft(planDraft(saved), null))
+        failNextWrite(failure)
+        expect(kind(await store.deletePlan('plan-a', 1))).toBe(failure)
+        expect(await value(store.load('plan-a'))).toEqual(saved)
+        expect(await value(store.readDraft('plan-a'))).toEqual(planDraft(saved))
+      },
+    )
+
     test('unreadable records are reported, kept, counted and never overwritten', async () => {
       const { store, seedRawPlan, seedRawDraft } = await open()
       await seedRawPlan('later', futurePlan('later'))
-      await seedRawDraft('new', { schemaVersion: 2 })
+      await seedRawDraft('new', { schemaVersion: 2, slot: 'new' })
       for (let i = 1; i < MAX_PLANS; i++) await value(store.commit(create('p' + i)))
       expect((await value(store.list())).unreadable).toEqual(['later'])
       expect(kind(await store.load('later'))).toBe('invalid')

@@ -34,6 +34,13 @@ test('the source is never edited and the result is a copy', () => {
   expect(result.ok && result.value.expenses[0]).not.toBe(source.expenses[0])
 })
 
+test('a draft keeps typed spaces that a saved plan trims', () => {
+  const draft = newDraft()
+  draft.payload.name = 'ทริป '
+  const result = validateDraft(draft)
+  expect(result.ok && result.value.payload.name).toBe('ทริป ')
+})
+
 test('rejects unknown keys at every level, including prototype keys', () => {
   for (const change of [
     (p) => (loose(p)['extra'] = 1),
@@ -65,8 +72,9 @@ test('rejects markup as an icon or id, bad names and repeated ids', () => {
 test('rejects unsafe numbers, malformed values and oversized lists', () => {
   for (const bad of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '1', null, undefined])
     expect(validatePlan(changed((p) => (loose(p.income)['netMonthlySatang'] = bad))).ok).toBe(false)
-  expect(codes(changed((p) => (p.updatedAt = '2026-02-30T00:00:00Z')))).toContain('range')
-  expect(codes(changed((p) => (p.updatedAt = '25/12/2026')))).toContain('format')
+  expect(codes(changed((p) => (p.updatedAt = '2026-02-30T00:00:00.000Z')))).toContain('range')
+  for (const form of ['25/12/2026', '2026-12-25T08:00:00Z'])
+    expect(codes(changed((p) => (p.updatedAt = form)))).toContain('format')
   const rows = Array.from({ length: MAX_EXPENSES + 1 }, (_, i) => ({
     ...content().expenses[0]!,
     id: 'r' + i,
@@ -114,10 +122,16 @@ test('AC03 AC12 saved plans enforce rules that span fields', () => {
   })
   expect(codes(tooMuch)).toEqual(['invariant'])
   const noBasis = changed((p) => delete p.income.netMonthlySatang)
-  expect(codes(noBasis)).toEqual(['invariant'])
+  expect(codes(noBasis)).toEqual(['invariant', 'invariant'])
+  const noIncomeBase = changed((p) => {
+    delete p.income.netMonthlySatang
+    p.income.bonus = { kind: 'fixed', amountSatang: 100 }
+  })
+  expect(codes(noIncomeBase)).toEqual(['invariant'])
   const unknownSalary = changed((p) => {
     p.includeSalary = true
     delete p.income.netMonthlySatang
+    p.income.annualBeforeBonusSatang = 0
     p.income.bonus = { kind: 'fixed', amountSatang: 100 }
   })
   expect(codes(unknownSalary)).toEqual(['invariant'])
